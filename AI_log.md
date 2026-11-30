@@ -1,0 +1,53 @@
+# AI_LOG.md
+
+**Project:** EventSnap – Interactive Event Photo Upload & Live Slideshow Platform  
+**Purpose:** Tracks key AI prompts and interactions during planning, documentation, and development—including places where AI suggestions or assumptions needed correction, how they were caught, and how they were resolved. Updated incrementally as development progresses.
+
+---
+
+## Logged Interactions
+
+### 1. Project Idea & Requirement Feasibility Review
+* **Summary of Prompt:** Shared the EventSnap discovery document and asked for a review of real-world usefulness and whether the requirements realistically support viewing and getting event photos.
+* **AI Output & Value:** Confirmed the real-world value for multi-contributor events (tech fests, gatherings) and flagged practical caveats: most attendees browse/download rather than upload, wide MVP scope needs trimming, and finding "my photos" without facial recognition requires strong album/filter/download workflows.
+* **Status:** Accepted as baseline product guidance.
+
+### 2. Tech Stack Selection Under Time Constraints (Django vs. React)
+* **Summary of Prompt:** Asked whether to choose Django or React when development time is limited.
+* **AI Output & Value:** Recommended a single unified Django app (Django templates + Bootstrap/Tailwind + lightweight JS polling + `Pillow`) rather than splitting into a React frontend + backend API, saving setup and integration time.
+* **Status:** Adopted for rapid build.
+
+### 3. Drafting `ASSUMPTIONS.md` Against Explicit Requirements
+* **Summary of Prompt:** Requested `ASSUMPTIONS.md` covering roles, scope, returning-visitor identification, privacy/consent, file validation/size limits, and concurrent uploads.
+* **AI Output & Value:** Produced a structured `ASSUMPTIONS.md` with concrete defaults (e.g., 10 MB max file size, 5-file batch limit, 6-second slide duration, EXIF/GPS stripping, visitor email/phone + session token instead of facial recognition).
+* **Correction / Refinement #1 (Literal "Immediate Upload" vs. Real Venue Risk):**
+  * *Where the AI needed adjustment:* A naive reading of "as soon as an upload completes, the photo plays in a slideshow" would push raw or unmoderated uploads straight to a public screen with no guardrails.
+  * *How it was noticed:* Reviewing real public-display risks (inappropriate/accidental uploads, queue flooding, and spotty Wi-Fi) against the literal prompt wording.
+  * *How it was fixed:* Defined configurable publishing modes (instant auto-publish for trusted/small setups vs. moderation queue for open public events), priority next-slide queueing, and round-robin/interleaved playback so single-batch uploads do not monopolize the display.
+
+### 4. Drafting `README.md`
+* **Summary of Prompt:** Requested `README.md` with app overview, tech stack, setup/run instructions, and deployment link status.
+* **AI Output & Value:** Created `README.md` including virtual environment setup, `python -m manage` usage notes, route entry points, and current pre-deployment status.
+* **Status:** Ready to update with the live URL once deployed.
+
+### 5. Drafting `ARCHITECTURE.md`
+* **Summary of Prompt:** Requested `ARCHITECTURE.md` with stack reasons, data model, and at least one diagram.
+* **AI Output & Value:** Created `ARCHITECTURE.md` with a stack-rationale table, ASCII component and data-flow diagrams, and models (`Event`, `Visitor`, `Photo`, `SlideshowQueueItem`).
+* **Correction / Refinement #2 (Real-Time Slideshow Transport: WebSockets vs. Polling):**
+  * *Where the AI/initial discovery note leaned toward real-time push/WebSockets:* Earlier discovery text mentioned WebSockets/Django Channels for live slideshow updates.
+  * *How it was noticed:* Under a tight build timeline and unreliable event-venue Wi-Fi, WebSocket infrastructure adds complexity and reconnection edge cases without improving basic slideshow reliability.
+  * *How it was fixed:* Standardized `ARCHITECTURE.md` and `ASSUMPTIONS.md` on lightweight `fetch()` polling (every 3 seconds) paired with browser image preloading and slide-duration timing.
+
+### 6. Project Naming Check
+* **Summary of Prompt:** Asked what the final name of the project would be.
+* **AI Output & Value:** Confirmed **EventSnap** as the primary name across all docs, with optional display-focused variants (**EventSnap Live**, **SnapWall**, **LiveFrame**, **CrowdSnap**) if a separate sub-brand is desired.
+* **Status:** Confirmed **EventSnap**.
+
+---
+
+## Upcoming Log Slots (To Be Updated During Development)
+
+* **Interaction 7:** *(Add when implementing models, migrations, and upload validation in Django)*
+* **Interaction 8:** *(Add when testing returning-visitor matching and EXIF stripping)*
+* **Interaction 9:** *(Add when testing concurrent uploads and TV slideshow polling)*
+* **Interaction 10:** *(Add when deploying and verifying end-to-end behavior)*

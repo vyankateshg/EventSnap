@@ -104,3 +104,21 @@
 * **Image Processing:** `Pillow` for image verification, EXIF/GPS stripping, and thumbnail/slideshow resizing.
 * **Database:** SQLite for local development; PostgreSQL for deployment.
 * **Why Chosen:** A unified Django codebase eliminates separate frontend/backend deployment overhead, provides built-in authentication and organizer moderation tools out of the box, and handles multipart image uploads reliably within a short development timeline.
+### 1.2 Upload Publishing & Hybrid Approval Workflow
+* **Requirement Gap:** The prompt states that photos should play on the slideshow as soon as an upload completes, without distinguishing between trusted event photographers and open public visitors.
+* **Assumption:** The system enforces a **role-based hybrid approval workflow**:
+  1. **Authorized Photographer Uploads (Auto-Approved):** Photos uploaded by verified event photographers bypass manual review after passing automated file validation and EXIF stripping. They are marked `APPROVED` immediately and enter the live slideshow queue right away.
+  2. **Visitor Uploads (Moderator Review Required):** Photos uploaded by general event visitors pass automated validation and EXIF stripping, then enter a `PENDING` review queue. Once a moderator/organizer clicks **Approve**, the photo moves to `APPROVED` and plays on the slideshow immediately.
+* **Why Chosen:** Ensures instant live playback for trusted photographers while protecting the public TV/home screen from accidental, off-topic, or inappropriate visitor uploads.
+
+---
+
+## 2. User Roles & Responsibilities
+
+* **Requirement Gap:** The prompt mentions only "each visitor" and implies someone operates the display and review workflow.
+* **Assumption:** Four distinct roles are defined:
+  1. **Visitor (Attendee):** Scans the event QR code or opens the link, enters their name and identifier, grants consent, uploads photos (which enter the review queue), and views/downloads permitted event photos.
+  2. **Photographer:** Authorized contributor for the event whose validated uploads are automatically approved (`APPROVED`) and queued directly for the live slideshow and gallery.
+  3. **Photo Moderator / Event Organizer:** Reviews `PENDING` visitor uploads in the moderation queue (`Approve` or `Reject/Hide`), manages event settings (slide duration, file/batch limits, retention period), and can remove any published photo at any time.
+  4. **Display Client (Public Screen Mode):** A read-only, full-screen browser view opened on a smart TV or venue computer—requires no login and exposes no personal contact details.
+* **Why Chosen:** Separates trusted media contributors from open crowd uploads and gives a dedicated human reviewer control over what appears on public screens.

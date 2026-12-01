@@ -44,6 +44,13 @@
 * **Status:** Confirmed **EventSnap**.
 
 ---
+### 7. Removing Django App Count & User-Related Work from `ARCHITECTURE.md`
+* **Summary of Prompt:** Asked to update `ARCHITECTURE.md` with the number of Django apps, user roles, modules/sub-modules, and app responsibilities while keeping complexity low and retaining all features from `ASSUMPTIONS.md`.
+* **AI Output & Value:** Produced an updated `ARCHITECTURE.md` version that broke down 3 Django apps (`events`, `photos`, `slideshow`), user roles, and modules/sub-modules.
+* **Correction / Refinement #3 (Over-Specifying App Count & User-Related Sections in Architecture):**
+  * *Where the AI went wrong:* Added explicit Django app count and user-role / user-workflow breakdowns into `ARCHITECTURE.md` even though the project needs a leaner architecture focused on stack choice, data model, and system diagrams rather than user-related work and app-count decomposition.
+  * *How it was noticed:* You flagged that the architecture should not include the number of apps or user-related work (`"ai don't add the no. of app and user related work in artichecture"`).
+  * *How it was fixed:* Keep `ARCHITECTURE.md` focused on the core technical stack and rationale, data model, and architecture/data-flow diagrams without app-count splits or user-role/user-module sections, while keeping visitor/consent/returning-visitor rules documented in `ASSUMPTIONS.md`.
 
 ## Upcoming Log Slots (To Be Updated During Development)
 
@@ -51,3 +58,12 @@
 * **Interaction 8:** *(Add when testing returning-visitor matching and EXIF stripping)*
 * **Interaction 9:** *(Add when testing concurrent uploads and TV slideshow polling)*
 * **Interaction 10:** *(Add when deploying and verifying end-to-end behavior)*
+
+### 8. Refining Photo Approval Rules (Photographer Auto-Approval vs. Visitor Review)
+* **Summary of Prompt:** Clarified that photos uploaded by photographers should be automatically approved, while photos uploaded by visitors must be reviewed before appearing on the home screen or TV display.
+* **AI Output & Value:** Initially proposed an event-level toggle where either all uploads auto-published or all uploads waited in a manual queue, then suggested a single moderator role without splitting contributor trust levels.
+* **Correction / Refinement #4 (Single Global Approval Mode vs. Contributor-Based Hybrid Approval):**
+  * *Where the AI needed adjustment:* Treated all uploaders identically under a single auto-publish or manual-review switch instead of distinguishing trusted photographers from general visitors.
+  * *How it was noticed:* You clarified that a human reviewer is needed specifically for visitor uploads, whereas photographer uploads should publish automatically.
+  * *How it was fixed:* Updated `ASSUMPTIONS.md` with four roles (`Visitor`, `Photographer`, `Photo Moderator / Organizer`, `Display Client`) and a hybrid rule where photographer uploads set `status = APPROVED` immediately while visitor uploads enter `status = PENDING` until approved by a moderator.
+  

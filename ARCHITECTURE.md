@@ -1,9 +1,8 @@
-Markdown
-# ARCHITECTURE.md
+ARCHITECTURE.md
 
 **Project:** EventSnap – Interactive Event Photo Upload & Live Slideshow Platform  
-**Version:** 1.1  
-**Purpose:** Documents the chosen technical stack and rationale, Django app count and responsibilities, user roles, modules and sub-modules, relational data model, and system/request flows.
+**Version:** 1.2  
+**Purpose:** Documents the chosen technical stack and rationale, Django app structure and responsibilities, user roles, modules and sub-modules, relational data model, and system/request flows.
 
 ---
 
@@ -21,94 +20,99 @@ For a fast, reliable build that satisfies visitor uploads, returning-visitor rec
 
 ---
 
-## 2. Number of Django Apps & App Responsibilities
+## 2. Django Apps & App Responsibilities
 
-EventSnap uses **3 focused Django apps** (kept intentionally lean so there is no over-fragmentation, while keeping concerns clean):
+EventSnap uses **4 focused Django apps** so each domain owns a clear responsibility without over-complicating setup:
 
-1. **`events` App (Events, Visitors & Consent)**
-   * Manages active event configuration (`slug`, `slide_duration_seconds`, `max_file_size_mb`, `max_batch_size`, `requires_moderation`, `retention_days`, active/archive state).
-   * Handles visitor registration/identification via display name + email/phone and `visitor_token` cookie for returning visitors (without facial recognition).
-   * Captures and enforces explicit public-display consent and returning-visitor replay opt-in/opt-out preferences.
+1. **`accounts` App (Visitors, Consent & Staff Roles)**
+   - Manages visitor records (`display_name`, `email`, `phone`, `visitor_token`), returning-visitor matching (without facial recognition), and consent/replay flags (`consent_public_display`, `allow_return_replay`).
+   - Handles authentication and role/group checks for **Photographers** and **Photo Moderators / Organizers**.
 
-2. **`photos` App (Upload Validation, Image Processing & Moderation)**
-   * Handles multi-file upload requests (up to 5 photos per batch, up to 10 MB each, `JPEG`/`PNG`/`WebP`).
-   * Runs multi-layer validation (extension, MIME type, and `Pillow` `Image.verify()`).
-   * Strips EXIF/GPS metadata and generates UUID-named original, slideshow/web-optimized (max 1920px), and thumbnail (400px) files.
-   * Supports instant auto-publish mode or organizer moderation queue (`PENDING`, `APPROVED`, `HIDDEN`, `DELETED`), takedowns, and retention expiration.
+2. **`events` App (Event Configuration & Venue Entry)**
+   - Manages active event configuration (`slug`, `title`, `slide_duration_seconds`, `max_file_size_mb`, `max_batch_size`, `retention_days`, active/archived state).
+   - Provides event entry routes and QR/link access so visitors, photographers, and the display client enter the right event context.
 
-3. **`slideshow` App (Live Display Queue & TV Playback)**
-   * Builds and serves the active slideshow queue for a smart TV or computer browser.
-   * Prioritizes newly eligible photos on the next slide transition, re-queues eligible past photos when a returning visitor comes back, and uses fair round-robin interleaving across contributors during burst uploads.
-   * Exposes a lightweight JSON polling endpoint (every 3 seconds) and full-screen display view with slide duration timing and browser preloading.
+3. **`photos` App (Upload Validation, Image Processing & Moderation)**
+   - Handles multi-file upload requests (up to 5 photos per batch, up to 10 MB each, `JPEG`/`PNG`/`WebP`).
+   - Runs multi-layer validation (file extension, MIME type, and `Pillow` `Image.verify()`).
+   - Strips EXIF/GPS metadata and generates UUID-named original, slideshow/web-optimized (max 1920px), and thumbnail (400px) files.
+   - Applies hybrid approval: auto-approves (`APPROVED`) uploads from authorized **Photographers**, while placing **Visitor** uploads into `PENDING` review for moderators/organizers, plus hide/delete takedowns and retention expiration.
+
+4. **`slideshow` App (Live Display Queue & TV Playback)**
+   - Builds and updates `SlideshowQueueItem` records for approved photos.
+   - Prioritizes newly approved/uploaded photos on the next slide transition, re-queues eligible past photos when a returning visitor comes back, and uses fair round-robin interleaving across contributors during burst uploads.
+   - Exposes a lightweight JSON polling endpoint (every 3 seconds) and full-screen display view with configurable slide duration and browser image preloading.
 
 ---
 
 ## 3. User Roles
 
-1. **Visitor (Attendee):** Opens the event link/QR code, provides display name and email/phone, checks required consent, uploads photos, and views/downloads permitted event photos.
-2. **Event Organizer / Moderator:** Configures event settings (slide duration, file/batch limits, moderation toggle, retention days), reviews/hides/deletes photos, and opens the slideshow display screen.
-3. **Display Client (Public Screen Mode):** Read-only browser screen on a smart TV or computer showing approved photos and display names—no login and no personal contact data exposed.
+1. **Visitor (Attendee):** Opens the event link/QR code, provides display name and email/phone, checks required public-display consent, uploads photos (entering the review queue), and views/downloads permitted event photos.
+2. **Photographer:** Authorized contributor for the event whose validated uploads are automatically approved (`APPROVED`) and queued directly for the live slideshow and gallery.
+3. **Photo Moderator / Event Organizer:** Reviews `PENDING` visitor uploads (`Approve` or `Reject/Hide`), configures event settings (slide duration, file/batch limits, retention period), and removes any published photo when needed.
+4. **Display Client (Public Screen Mode):** Read-only full-screen browser view on a smart TV or computer showing approved photos and contributor/visitor display names—no login and no personal contact details exposed.
 
 ---
 
 ## 4. Modules and Sub-Modules
 
-* **Module 1: Event & Access Management (`events`)**
-  * *Sub-module 1.1:* Event creation & configuration (slide duration, moderation mode, retention period).
-  * *Sub-module 1.2:* Event URL / QR entry & active/archived status control.
-* **Module 2: Visitor Identity & Consent (`events`)**
-  * *Sub-module 2.1:* Visitor profile capture (display name, email/phone) & `visitor_token` session/cookie persistence.
-  * *Sub-module 2.2:* Returning-visitor lookup & eligible past-photo retrieval (no facial recognition).
-  * *Sub-module 2.3:* Mandatory public-display consent & toggleable returning-visit replay preference.
-* **Module 3: Photo Ingestion & Sanitization (`photos`)**
-  * *Sub-module 3.1:* Multi-file upload handler (batch cap of 5, single file cap of 10 MB) with progress/error feedback.
-  * *Sub-module 3.2:* File type, MIME, and `Pillow` integrity validation (`JPEG`, `PNG`, `WebP`).
-  * *Sub-module 3.3:* EXIF/GPS metadata stripping & UUID filename generation for concurrent safety.
-  * *Sub-module 3.4:* Image variant generation (original, slideshow/web version, thumbnail).
-* **Module 4: Moderation & Retention (`photos`)**
-  * *Sub-module 4.1:* Auto-publish vs. moderation queue routing (`PENDING` / `APPROVED` / `HIDDEN` / `DELETED`).
-  * *Sub-module 4.2:* Instant hide/remove takedown & retention expiration handling.
-* **Module 5: Live Slideshow Engine (`slideshow`)**
-  * *Sub-module 5.1:* Queue builder with priority for new uploads & returning-visitor history + fair contributor interleaving.
-  * *Sub-module 5.2:* 3-second polling feed & full-screen TV/display view with configurable slide duration and preloading.
+- **Module 1: Visitor Identity, Consent & Roles (`accounts`)**
+  - *Sub-module 1.1:* Visitor profile capture (display name, email/phone) & `visitor_token` cookie/session persistence.
+  - *Sub-module 1.2:* Returning-visitor lookup & eligible past-photo retrieval (no facial recognition).
+  - *Sub-module 1.3:* Mandatory public-display consent & toggleable returning-visit replay preference (`allow_return_replay`).
+  - *Sub-module 1.4:* Photographer and Photo Moderator / Organizer role & permission handling.
+- **Module 2: Event & Access Management (`events`)**
+  - *Sub-module 2.1:* Event creation & configuration (slide duration, file/batch limits, retention period).
+  - *Sub-module 2.2:* Event URL / QR entry & active/archived status control.
+- **Module 3: Photo Ingestion & Sanitization (`photos`)**
+  - *Sub-module 3.1:* Multi-file upload handler (batch cap of 5, single file cap of 10 MB) with progress/error feedback.
+  - *Sub-module 3.2:* File type, MIME, and `Pillow` integrity validation (`JPEG`, `PNG`, `WebP`).
+  - *Sub-module 3.3:* EXIF/GPS metadata stripping & UUID filename generation for concurrent safety.
+  - *Sub-module 3.4:* Image variant generation (original, slideshow/web version, thumbnail).
+- **Module 4: Hybrid Moderation & Retention (`photos`)**
+  - *Sub-module 4.1:* Auto-publish (`APPROVED`) for photographers vs. review queue (`PENDING`) for visitors.
+  - *Sub-module 4.2:* Moderator approve/reject actions, instant hide/delete takedown, and retention expiration handling.
+- **Module 5: Live Slideshow Engine (`slideshow`)**
+  - *Sub-module 5.1:* Queue builder with priority for new uploads & returning-visitor history + fair contributor interleaving.
+  - *Sub-module 5.2:* 3-second polling feed & full-screen TV/display view with configurable slide duration and preloading.
 
 ---
 
 ## 5. System & Workflow Diagrams
 
-### 5.1 High-Level Component Architecture (3 Django Apps)
+### 5.1 High-Level Component Architecture (4 Django Apps)
 
 ```text
 +-------------------------------------------------------------------+
 |                        CLIENT LAYER                               |
-|  [Visitor Mobile/Browser]  [Organizer Browser]  [TV / Display UI] |
-+------------+-----------------------+-----------------------+------+
-             | HTTPS / Multipart     | HTTPS / Auth          | HTTPS / Poll (3s)
-             v                       v                       v
+|  [Visitor Mobile/Browser]  [Organizer / TV Display Browser]       |
++------------+----------------------------------------+-------------+
+             | HTTPS / Multipart & Forms            | HTTPS / Auth & Poll (3s)
+             v                                        v
 +-------------------------------------------------------------------+
 |                     DJANGO APPLICATION LAYER                      |
-|  [events app]         [photos app]            [slideshow app]     |
-|  - Event config       - Batch/size/MIME/PIL   - Priority queue    |
-|  - Visitor & token    - Strip EXIF & UUID     - Fair interleaving  |
-|  - Consent & replay   - Moderation & delete   - Poll JSON + TV UI |
-+------------+-----------------------+-----------------------+------+
-             | ORM (Atomic Tx)       | Pillow Image Ops      | Queue Read
-             v                       v                       v
-+------------------------+   +------------------------------------+
-|   RELATIONAL DATABASE  |   |            MEDIA STORAGE           |
-| (SQLite dev / Postgres)|   | Originals, Slideshow Web,          |
-| Events, Visitors,      |   | Thumbnails, UUID Filenames         |
-| Photos, SlideshowQueue |   |                                    |
-+------------------------+   +------------------------------------+
+|  [accounts]        [events]          [photos]         [slideshow] |
+|  - Visitor & token - Event config    - Batch/size/PIL - Priority Q  |
+|  - Consent/replay  - QR / slug entry - Strip EXIF/UUID- Interleave |
+|  - Staff roles     - Retention rules - Hybrid review  - Poll + TV UI|
++------------+------------------------+----------------+------------+
+             | ORM (Atomic Tx)        | Pillow Image Ops | Queue Read
+             v                        v                v
++------------------------+    +------------------------------------+
+|   RELATIONAL DATABASE  |    |            MEDIA STORAGE           |
+| (SQLite dev / Postgres)|    | Originals, Slideshow Web,          |
+| Visitors, Events,      |    | Thumbnails, UUID Filenames         |
+| Photos, SlideshowQueue |    |                                    |
++------------------------+    +------------------------------------+
 5.2 Upload, Returning-Visitor & Slideshow Flow
 Plaintext
-Visitor opens Event Link/QR (events)
+Visitor / Photographer opens Event Link or QR (events)
        |
-       v
-Enter Name + Email/Phone (or match visitor_token cookie)
+       +--> Photographer? --> Auth check -> Auto-approve path
        |
-       +--> Existing Visitor? --> Load eligible past photos for replay
-       +--> New Visitor?      --> Create Visitor record + consent flags
+       +--> Visitor?      --> Name + Email/Phone (or match visitor_token cookie)
+                              +--> Existing Visitor? --> Load eligible past photos
+                              +--> New Visitor?      --> Create Visitor + consent flags
        |
        v
 Submit Photos (<= 5 files, <= 10 MB each, JPEG/PNG/WebP) + Consent (photos)
@@ -116,36 +120,14 @@ Submit Photos (<= 5 files, <= 10 MB each, JPEG/PNG/WebP) + Consent (photos)
        v
 Validate Type/Size/Integrity -> Strip EXIF/GPS -> Save UUID Variants
        |
-       v
-Atomic DB Insert: Photo + SlideshowQueueItem (instant or pending review)
+       +--> Photographer -> status = APPROVED -> Queue immediately (slideshow)
+       +--> Visitor      -> status = PENDING  -> Moderator approves -> Queue (slideshow)
        |
        v
 TV Slideshow polls feed every 3s (slideshow) -> Preloads -> Plays for N seconds
 6. Data Model
 6.1 Core Entities & Fields
-Event (events app)
-
-id (UUID / Auto PK)
-
-slug (Unique URL identifier / QR target)
-
-title (CharField)
-
-slide_duration_seconds (PositiveIntegerField, default 6)
-
-max_file_size_mb (PositiveIntegerField, default 10)
-
-max_batch_size (PositiveIntegerField, default 5)
-
-requires_moderation (BooleanField, default False for instant auto-publish; True for moderated queue)
-
-retention_days (PositiveIntegerField, default 30)
-
-is_active (BooleanField, default True)
-
-created_at (DateTimeField)
-
-Visitor (events app)
+Visitor (accounts app)
 
 id (UUID / Auto PK)
 
@@ -163,13 +145,35 @@ allow_return_replay (BooleanField, default True — controls replaying past phot
 
 created_at, last_seen_at (DateTimeField)
 
+Event (events app)
+
+id (UUID / Auto PK)
+
+slug (Unique URL identifier / QR target)
+
+title (CharField)
+
+slide_duration_seconds (PositiveIntegerField, default 6)
+
+max_file_size_mb (PositiveIntegerField, default 10)
+
+max_batch_size (PositiveIntegerField, default 5)
+
+retention_days (PositiveIntegerField, default 30)
+
+is_active (BooleanField, default True)
+
+created_at (DateTimeField)
+
 Photo (photos app)
 
 id (UUID / Auto PK)
 
 event (ForeignKey -> Event, on_delete=CASCADE)
 
-visitor (ForeignKey -> Visitor, on_delete=CASCADE)
+visitor (ForeignKey -> Visitor, on_delete=SET_NULL, nullable for photographer uploads)
+
+uploaded_by (ForeignKey -> settings.AUTH_USER_MODEL, on_delete=SET_NULL, nullable for visitor uploads)
 
 original_file (FileField / ImageField with UUID path, EXIF GPS stripped)
 
@@ -205,11 +209,11 @@ last_shown_at (DateTimeField, nullable)
 
 queued_at (DateTimeField, auto_now_add=True)
 
-6.2 Key Relationships & Invariants
-One-to-Many: One Event has many Photo records and SlideshowQueueItem entries.
 
-One-to-Many: One Visitor can upload many Photo records across one or more events; matching by normalized email/phone or visitor_token links returning visits to existing Photo rows where status == 'APPROVED' and visitor.allow_return_replay == True.
+### 6.2 Key Relationships & Invariants
 
-One-to-Many: One Photo can have SlideshowQueueItem entries for active display ordering without mutating the core Photo upload record.
-
-Concurrency & Integrity: Upload creation and initial SlideshowQueueItem insertion run inside transaction.atomic(); UUID filenames prevent disk collisions when multiple visitors upload concurrently.
+- **One-to-Many (Organizer -> Events):** A single `User` in the `MODERATOR_ORGANIZER` role can create and manage multiple `Event` records (via an `organizer` / `created_by` foreign key on `Event`), rather than locking one organizer to one event.
+- **Many-to-Many Across Events (Visitors & Users):** A single `User` (such as a `VISITOR` or `PHOTOGRAPHER`) can attend, participate in, and upload across multiple `Event` records; `Event` is not stored as a single-event field on `User`.
+- **One-to-Many (Event -> Photos):** One `Event` can have multiple `Photo` records and `SlideshowQueueItem` entries.
+- **One-to-Many (User -> Photos & Returning Replay):** One `User` can upload many `Photo` records across one or more events; returning-user lookup uses the user account (`email`/`phone`/authenticated session) to retrieve existing `Photo` rows where `status == 'APPROVED'` and `uploader.allow_return_replay == True`.
+- **Concurrency & Integrity:** Upload creation and initial `SlideshowQueueItem` insertion (for auto-approved photographer photos or moderator-approved visitor photos) run inside `transaction.atomic()`; UUID filenames prevent disk collisions when multiple users upload concurrently.

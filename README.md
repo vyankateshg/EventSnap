@@ -21,6 +21,12 @@ EventSnap is a web application where event visitors enter their name and upload 
 * **Database:** SQLite (local development) / PostgreSQL (production deployment)
 
 ---
+3. User Roles
+Visitor (Attendee): Opens the event link or QR code, enters their display name and email/phone, checks required public-display consent, uploads photos (entering the review queue), and views/downloads permitted event photos.
+
+Photographer: Authorized event contributor whose validated uploads are automatically approved (APPROVED) and enter the live slideshow queue right away.
+
+Photo Moderator / Event Organizer: Reviews PENDING visitor uploads (Approve or Reject/Hide), configures event settings (slide duration, file/batch limits, retention period), and hides/deletes any published photo at any time.
 
 ## Setup and Run Instructions
 

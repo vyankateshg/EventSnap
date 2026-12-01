@@ -67,3 +67,13 @@
   * *How it was noticed:* You clarified that a human reviewer is needed specifically for visitor uploads, whereas photographer uploads should publish automatically.
   * *How it was fixed:* Updated `ASSUMPTIONS.md` with four roles (`Visitor`, `Photographer`, `Photo Moderator / Organizer`, `Display Client`) and a hybrid rule where photographer uploads set `status = APPROVED` immediately while visitor uploads enter `status = PENDING` until approved by a moderator.
   
+  ## Entry to Add to `AI_LOG.md`
+
+```markdown
+### 9. Fixing Data Model & Role Scope in `ARCHITECTURE.md` (`AbstractBaseUser` + `manager.py` and Exact 3 Roles)
+* **Summary of Prompt:** Pointed out that a single user can attend multiple events (so a single event should not be stored on the user account), questioned using a separate `Visitor` model instead of `AbstractBaseUser` with `manager.py`, and specified focusing strictly on three user roles (`Visitor (Attendee)`, `Photographer`, `Photo Moderator / Event Organizer`) with no extra roles.
+* **AI Output & Value:** Acknowledged the modeling/scope errors and updated `ARCHITECTURE.md` to use a unified `User` model (`AbstractBaseUser` + `PermissionsMixin` with `UserManager` in `manager.py`), remove the separate `Visitor` model and single-event user coupling, and restrict roles strictly to the three specified roles.
+* **Correction / Refinement #5 (Separate `Visitor` Model & Extra Fourth Role):**
+  * *Where the AI went wrong:* Introduced a separate `Visitor` model with `visitor_token` fields instead of a custom `User` (`AbstractBaseUser` + `manager.py`) model shared across roles and multi-event participation, and included an extra fourth `Display Client` role.
+  * *How it was noticed:* You questioned why a `Visitor` model's fields were listed when that model does not exist in your `AbstractBaseUser` + `manager.py` design, why an event would be tied to a single user account across multiple events, and restated the exact three roles ("no more no less").
+  * *How it was fixed:* Replaced `Visitor` in `ARCHITECTURE.md` with `User` (`AbstractBaseUser` + `UserManager` in `manager.py`), linked multi-event participation through `Event` and `Photo` (`uploader` FK to `User`), and narrowed Section 3 strictly to `Visitor (Attendee)`, `Photographer`, and `Photo Moderator / Event Organizer`.

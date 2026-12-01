@@ -42,6 +42,8 @@ INSTALLED_APPS = [
     'slideshow',
     'events',
 ]
+AUTH_USER_MODEL = "accounts.User"
+
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

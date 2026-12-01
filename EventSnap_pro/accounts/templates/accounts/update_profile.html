@@ -1,0 +1,72 @@
+{% extends "accounts/base.html" %}
+{% block title %}My profile · EventSnap{% endblock %}
+{% block content %}
+<div class="row justify-content-center py-4"><div class="col-lg-8">
+  <div class="mb-4">
+    <span class="badge text-bg-primary mb-2">ACCOUNT SETTINGS</span>
+    <h1 class="h3 fw-bold">My profile</h1>
+    <p class="text-secondary">Update your details and privacy preferences.</p>
+  </div>
+  <div class="card app-card mb-4"><div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 fw-bold mb-0">Personal information</h2>
+      <span class="badge text-bg-light">{{ request.user.get_role_display|default:request.user.role }}</span>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="profile">
+      <div class="mb-3">
+        <label class="form-label" for="full_name">Full name</label>
+        <input class="form-control {% if errors.full_name %}is-invalid{% endif %}" id="full_name" name="full_name" value="{{ request.user.full_name }}" maxlength="150" required>
+        {% if errors.full_name %}<div class="invalid-feedback">{{ errors.full_name }}</div>{% endif %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="phone_number">Phone number</label>
+        <input class="form-control {% if errors.phone_number %}is-invalid{% endif %}" id="phone_number" name="phone_number" type="tel" value="{{ request.user.phone_number }}" required>
+        {% if errors.phone_number %}<div class="invalid-feedback">{{ errors.phone_number }}</div>{% endif %}
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="email">Email <span class="text-secondary">(optional)</span></label>
+        <input class="form-control {% if errors.email %}is-invalid{% endif %}" id="email" name="email" type="email" value="{{ request.user.email|default:'' }}">
+        {% if errors.email %}<div class="invalid-feedback">{{ errors.email }}</div>{% endif %}
+      </div>
+      <hr>
+      <h3 class="h6 fw-bold">Privacy and photo preferences</h3>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="consent_public_display" name="consent_public_display" {% if request.user.consent_public_display %}checked{% endif %}>
+        <label class="form-check-label fw-semibold" for="consent_public_display">I consent to public photo display</label>
+        <div class="form-text">I confirm I have permission to share the photos and consent to display them in the event gallery and venue slideshow.</div>
+      </div>
+      <div class="form-check mb-4">
+        <input class="form-check-input" type="checkbox" id="allow_return_replay" name="allow_return_replay" {% if request.user.allow_return_replay %}checked{% endif %}>
+        <label class="form-check-label fw-semibold" for="allow_return_replay">Allow my eligible approved photos to replay on future visits</label>
+      </div>
+      <button class="btn btn-primary" type="submit">Save profile</button>
+    </form>
+  </div></div>
+
+  <div class="card app-card"><div class="card-body p-4">
+    <h2 class="h5 fw-bold mb-3">Change password</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="password">
+      <div class="mb-3">
+        <label class="form-label" for="current_password">Current password</label>
+        <input class="form-control {% if errors.current_password %}is-invalid{% endif %}" id="current_password" name="current_password" type="password" autocomplete="current-password">
+        {% if errors.current_password %}<div class="invalid-feedback">{{ errors.current_password }}</div>{% endif %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="new_password">New password</label>
+        <input class="form-control {% if errors.new_password %}is-invalid{% endif %}" id="new_password" name="new_password" type="password" autocomplete="new-password">
+        {% if errors.new_password %}<div class="invalid-feedback d-block">{{ errors.new_password }}</div>{% endif %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="confirm_password">Confirm new password</label>
+        <input class="form-control {% if errors.confirm_password %}is-invalid{% endif %}" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password">
+        {% if errors.confirm_password %}<div class="invalid-feedback">{{ errors.confirm_password }}</div>{% endif %}
+      </div>
+      <button class="btn btn-outline-primary" type="submit">Update password</button>
+    </form>
+  </div></div>
+</div></div>
+{% endblock %}

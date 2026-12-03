@@ -1,0 +1,246 @@
+
+{% extends "events/base.html" %}
+
+{% block title %}{{ event.title }} | EventSnap{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h2 class="fw-bold">{{ event.title }}</h2>
+
+        {% if event.is_active %}
+            <span class="badge bg-success">Active Event</span>
+        {% else %}
+            <span class="badge bg-secondary">Inactive Event</span>
+        {% endif %}
+    </div>
+
+    <a
+        href="{% url 'events:update_event' event.slug %}"
+        class="btn btn-outline-primary"
+    >
+        Edit Event
+    </a>
+
+</div>
+
+<div class="row g-4">
+
+    <!-- EVENT LINK AND QR CODE -->
+
+    <div class="col-lg-5">
+
+        <div class="card border-0 shadow-sm h-100">
+
+            <div class="card-body text-center p-4">
+
+                <h5 class="fw-bold">Event Entry QR Code</h5>
+
+                <p class="text-muted small">
+                    Visitors can scan this QR code to enter your event.
+                </p>
+
+                <img
+                    src="{{ qr_code }}"
+                    alt="Event QR Code"
+                    class="img-fluid mb-3"
+                    style="max-width: 230px;"
+                >
+
+                <label class="form-label fw-semibold">
+                    Event Entry URL
+                </label>
+
+                <div class="input-group">
+                    <input
+                        type="text"
+                        class="form-control"
+                        value="{{ entry_url }}"
+                        id="eventUrl"
+                        readonly
+                    >
+
+                    <button
+                        class="btn btn-outline-primary"
+                        type="button"
+                        onclick="copyEventUrl()"
+                    >
+                        Copy
+                    </button>
+                </div>
+
+                <a
+                    href="{{ entry_url }}"
+                    target="_blank"
+                    class="btn btn-primary w-100 mt-3"
+                >
+                    Open Event Page
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- EVENT SETTINGS -->
+
+    <div class="col-lg-7">
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body p-4">
+
+                <h5 class="fw-bold mb-3">Event Configuration</h5>
+
+                <div class="row">
+
+                    <div class="col-6 mb-3">
+                        <small class="text-muted">Slide Duration</small>
+                        <h5>{{ event.slide_duration_seconds }} seconds</h5>
+                    </div>
+
+                    <div class="col-6 mb-3">
+                        <small class="text-muted">Maximum File Size</small>
+                        <h5>{{ event.max_file_size_mb }} MB</h5>
+                    </div>
+
+                    <div class="col-6 mb-3">
+                        <small class="text-muted">Batch Limit</small>
+                        <h5>{{ event.max_batch_size }} photos</h5>
+                    </div>
+
+                    <div class="col-6 mb-3">
+                        <small class="text-muted">Retention Period</small>
+                        <h5>{{ event.retention_days }} days</h5>
+                    </div>
+
+                </div>
+
+                <form
+                    method="POST"
+                    action="{% url 'events:toggle_event_status' event.slug %}"
+                >
+
+                    {% csrf_token %}
+
+                    {% if event.is_active %}
+
+                        <button class="btn btn-outline-danger">
+                            Deactivate Event
+                        </button>
+
+                    {% else %}
+
+                        <button class="btn btn-success">
+                            Activate Event
+                        </button>
+
+                    {% endif %}
+
+                </form>
+
+            </div>
+
+        </div>
+
+
+        <!-- PHOTOGRAPHER MANAGEMENT -->
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-body p-4">
+
+                <h5 class="fw-bold">Event Photographers</h5>
+
+                <p class="text-muted small">
+                    Assign photographer accounts to this event.
+                </p>
+
+                <form
+                    method="POST"
+                    action="{% url 'events:add_photographer' event.slug %}"
+                >
+
+                    {% csrf_token %}
+
+                    <div class="input-group mb-3">
+
+                        <input
+                            type="tel"
+                            name="phone_number"
+                            class="form-control"
+                            placeholder="Photographer phone number"
+                            required
+                        >
+
+                        <button class="btn btn-primary">
+                            Add Photographer
+                        </button>
+
+                    </div>
+
+                </form>
+
+                <hr>
+
+                {% for assignment in photographers %}
+
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-3">
+
+                        <div>
+                            <strong>
+                                {{ assignment.photographer.full_name }}
+                            </strong>
+
+                            <div class="small text-muted">
+                                {{ assignment.photographer.phone_number }}
+                            </div>
+                        </div>
+
+                        <form
+                            method="POST"
+                            action="{% url 'events:remove_photographer' event.slug assignment.photographer.id %}"
+                        >
+
+                            {% csrf_token %}
+
+                            <button class="btn btn-sm btn-outline-danger">
+                                Remove
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% empty %}
+
+                    <p class="text-muted">
+                        No photographers assigned yet.
+                    </p>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+function copyEventUrl() {
+
+    const urlInput = document.getElementById("eventUrl");
+
+    navigator.clipboard.writeText(urlInput.value)
+        .then(() => alert("Event URL copied successfully!"))
+        .catch(() => alert("Unable to copy the URL."));
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,131 @@
+
+{% extends "events/base.html" %}
+
+{% block title %}{{ page_title }} | EventSnap{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+
+    <div class="col-lg-8">
+
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-body p-4">
+
+                <h3 class="fw-bold mb-4">{{ page_title }}</h3>
+
+                <form method="POST">
+
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Event Title
+                        </label>
+
+                        <input
+                            type="text"
+                            name="title"
+                            class="form-control"
+                            value="{{ event.title|default:'' }}"
+                            placeholder="Example: Annual College Fest 2026"
+                            maxlength="200"
+                            required
+                        >
+                    </div>
+
+                    <hr>
+
+                    <h5 class="fw-bold mb-3">Event Settings</h5>
+
+                    <div class="row">
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">
+                                Slide Duration (seconds)
+                            </label>
+
+                            <input
+                                type="number"
+                                name="slide_duration_seconds"
+                                class="form-control"
+                                value="{{ event.slide_duration_seconds|default:6 }}"
+                                min="2"
+                                max="60"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">
+                                Maximum File Size (MB)
+                            </label>
+
+                            <input
+                                type="number"
+                                name="max_file_size_mb"
+                                class="form-control"
+                                value="{{ event.max_file_size_mb|default:10 }}"
+                                min="1"
+                                max="10"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">
+                                Maximum Batch Size
+                            </label>
+
+                            <input
+                                type="number"
+                                name="max_batch_size"
+                                class="form-control"
+                                value="{{ event.max_batch_size|default:5 }}"
+                                min="1"
+                                max="5"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">
+                                Photo Retention (days)
+                            </label>
+
+                            <input
+                                type="number"
+                                name="retention_days"
+                                class="form-control"
+                                value="{{ event.retention_days|default:30 }}"
+                                min="1"
+                                required
+                            >
+                        </div>
+
+                    </div>
+
+                    <div class="d-flex gap-2 mt-3">
+
+                        <button type="submit" class="btn btn-primary">
+                            Save Event
+                        </button>
+
+                        <a href="{% url 'events:event_list' %}" class="btn btn-light">
+                            Cancel
+                        </a>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

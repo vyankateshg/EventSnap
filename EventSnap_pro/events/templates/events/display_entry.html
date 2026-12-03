@@ -1,0 +1,56 @@
+
+{% extends "events/base.html" %}
+
+{% block title %}Display Screen | {{ event.title }}{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+
+    <div class="col-md-8">
+
+        <div class="card border-0 shadow-sm text-center">
+
+            <div class="card-body p-5">
+
+                <h2 class="fw-bold">{{ event.title }}</h2>
+
+                <span class="badge bg-success mb-3">
+                    Active Event
+                </span>
+
+                <p class="text-muted">
+                    This is the dedicated display entry for this event.
+                </p>
+
+                <hr>
+
+                <div class="alert alert-info">
+                    The live slideshow screen will be connected
+                    when the slideshow app is implemented.
+                </div>
+
+                <p class="small text-muted">
+                    Event ID: {{ event.id }}
+                </p>
+
+                <p class="small text-muted">
+                    Event Slug: {{ event.slug }}
+                </p>
+
+                <a
+                    href="{% url 'events:event_entry' event.slug %}"
+                    class="btn btn-outline-secondary"
+                >
+                    Back to Event
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

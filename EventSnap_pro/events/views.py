@@ -8,6 +8,17 @@ from io import BytesIO
 
 import qrcode
 
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+
+from .models import Event, EventPhotographer
+
+User = get_user_model()
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -314,67 +325,51 @@ def toggle_event_status(request, slug):
 # --------------------------------------------------
 # 6. ADD PHOTOGRAPHER TO EVENT
 # --------------------------------------------------
-
 @login_required
 @organizer_required
 def add_photographer(request, slug):
 
-    event = get_organizer_event(request, slug)
-
-    if request.method == "POST":
-
-        phone_number = request.POST.get(
-            "phone_number", ""
-        ).strip()
-
-        if not phone_number:
-            messages.error(request, "Enter a phone number.")
-
-            return redirect(
-                "events:event_detail",
-                slug=event.slug
-            )
-
-        photographer = User.objects.filter(
-            phone_number=phone_number,
-            role="PHOTOGRAPHER",
-            is_active=True
-        ).first()
-
-        if not photographer:
-            messages.error(
-                request,
-                "No active photographer account found with this phone number."
-            )
-
-            return redirect(
-                "events:event_detail",
-                slug=event.slug
-            )
-
-        assignment, created = EventPhotographer.objects.get_or_create(
-            event=event,
-            photographer=photographer,
-            defaults={"added_by": request.user}
-        )
-
-        if created:
-            messages.success(
-                request,
-                f"{photographer.full_name} added to this event."
-            )
-        else:
-            messages.info(
-                request,
-                "This photographer is already assigned to the event."
-            )
-
-    return redirect(
-        "events:event_detail",
-        slug=event.slug
+    event = get_object_or_404(
+        Event,
+        slug=slug,
+        organizer=request.user
     )
 
+    if request.method != "POST":
+        return redirect("events:organizer_event_detail", slug=slug)
 
+    user_id = request.POST.get("user_id", "").strip()
+
+    if not user_id:
+        messages.error(request, "Please select a user from the recommendation list.")
+        return redirect("events:organizer_event_detail", slug=slug)
+
+    photographer = get_object_or_404(
+        User,
+        id=user_id,
+        is_active=True
+    )
+
+    assignment, created = EventPhotographer.objects.get_or_create(
+        event=event,
+        photographer=photographer,
+        defaults={
+            "added_by": request.user
+        }
+    )
+
+    if created:
+        messages.success(
+            request,
+            f"{photographer.full_name} has been added as an event photographer."
+        )
+    else:
+        messages.warning(
+            request,
+            "This user is already assigned to this event."
+        )
+
+    return redirect("events:organizer_event_detail", slug=slug)
 # --------------------------------------------------
 # 7. REMOVE PHOTOGRAPHER FROM EVENT
 # --------------------------------------------------
@@ -444,25 +439,24 @@ def photographer_entry(request, slug):
         is_active=True
     )
 
-    if request.user.role != "PHOTOGRAPHER":
-        return HttpResponseForbidden(
-            "Only photographers can access this page."
-        )
-
-    assignment_exists = EventPhotographer.objects.filter(
+    assignment = EventPhotographer.objects.filter(
         event=event,
         photographer=request.user
     ).exists()
 
-    if not assignment_exists:
-        return HttpResponseForbidden(
-            "You are not assigned to this event."
+    if not assignment:
+        messages.error(
+            request,
+            "You are not assigned as a photographer for this event."
         )
+        return redirect("events:event_entry", slug=slug)
 
     return render(
         request,
         "events/photographer_entry.html",
-        {"event": event}
+        {
+            "event": event
+        }
     )
 
 
@@ -483,4 +477,70 @@ def display_entry(request, slug):
         "events/display_entry.html",
         {"event": event}
     )
+@login_required
+@organizer_required
+def search_event_photographers(request, slug):
+    """
+    Search active users by full name or phone number.
+    Only the organizer of this event can search for users.
+    """
 
+    event = get_object_or_404(
+        Event,
+        slug=slug,
+        organizer=request.user
+    )
+
+    query = request.GET.get("q", "").strip()
+
+    if len(query) < 2:
+        return JsonResponse({"results": []})
+
+    assigned_user_ids = EventPhotographer.objects.filter(
+        event=event
+    ).values_list("photographer_id", flat=True)
+
+    users = User.objects.filter(
+        Q(full_name__icontains=query) |
+        Q(phone_number__icontains=query),
+        is_active=True
+    ).exclude(
+        id__in=assigned_user_ids
+    ).order_by("full_name")[:8]
+
+    results = [
+        {
+            "id": user.id,
+            "full_name": user.full_name,
+            "phone_number": user.phone_number,
+        }
+        for user in users
+    ]
+
+    return JsonResponse({"results": results})
+
+
+@login_required
+@organizer_required
+def organizer_event_detail(request, slug):
+
+    event = get_object_or_404(
+        Event,
+        slug=slug,
+        organizer=request.user
+    )
+
+    photographers = EventPhotographer.objects.filter(
+        event=event
+    ).select_related("photographer", "added_by")
+
+    context = {
+        "event": event,
+        "photographers": photographers,
+    }
+
+    return render(
+        request,
+        "events/event_detail.html",
+        context
+    )

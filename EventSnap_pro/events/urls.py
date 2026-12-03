@@ -71,4 +71,35 @@ urlpatterns = [
         views.display_entry,
         name="display_entry"
     ),
+    path(
+        "organizer/events/<slug:slug>/",
+        views.organizer_event_detail,
+        name="organizer_event_detail"
+    ),
+
+    path(
+        "organizer/events/<slug:slug>/add-photographer/",
+        views.add_photographer,
+        name="add_photographer"
+    ),
+
+    path(
+        "organizer/events/<slug:slug>/search-photographers/",
+        views.search_event_photographers,
+        name="search_event_photographers"
+    ),
+
+    # Public event route
+    path(
+        "e/<slug:slug>/",
+        views.event_entry,
+        name="event_entry"
+    ),
+
+    # Photographer route
+    path(
+        "e/<slug:slug>/photographer/",
+        views.photographer_entry,
+        name="photographer_entry"
+    ),
 ]

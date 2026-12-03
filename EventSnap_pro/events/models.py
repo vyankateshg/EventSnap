@@ -45,10 +45,14 @@ class Event(models.Model):
     def __str__(self):
         return self.title
 
+from django.conf import settings
+
+
 
 class EventPhotographer(models.Model):
+
     event = models.ForeignKey(
-        Event,
+        "events.Event",
         on_delete=models.CASCADE,
         related_name="event_photographers"
     )
@@ -63,13 +67,13 @@ class EventPhotographer(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name="photographer_assignments_created"
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
                 fields=["event", "photographer"],

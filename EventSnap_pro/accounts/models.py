@@ -8,13 +8,16 @@ from .manager import CustomUserManager
 class User(AbstractBaseUser):
     """A reusable EventSnap account; users are not tied to one event."""
 
+    # class Role(models.TextChoices):
+    #     VISITOR = "VISITOR", "Visitor"
+    #     PHOTOGRAPHER = "PHOTOGRAPHER", "Photographer"
+    #     MODERATOR_ORGANIZER = (
+    #         "MODERATOR_ORGANIZER",
+    #         "Photo Moderator / Event Organizer",
+    #     )
     class Role(models.TextChoices):
         VISITOR = "VISITOR", "Visitor"
-        PHOTOGRAPHER = "PHOTOGRAPHER", "Photographer"
-        MODERATOR_ORGANIZER = (
-            "MODERATOR_ORGANIZER",
-            "Photo Moderator / Event Organizer",
-        )
+        MODERATOR_ORGANIZER = "MODERATOR_ORGANIZER", "Moderator / Organizer"
 
     phone_number = models.CharField(
         max_length=16,

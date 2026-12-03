@@ -160,7 +160,7 @@
                     Assign photographer accounts to this event.
                 </p>
 
-                <form
+                {% comment %} <form
                     method="POST"
                     action="{% url 'events:add_photographer' event.slug %}"
                 >
@@ -185,7 +185,207 @@
 
                 </form>
 
-                <hr>
+                <hr> {% endcomment %}
+                <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0">Add Event Photographer</h5>
+    </div>
+
+    <div class="card-body">
+
+        <form
+            method="POST"
+            action="{% url 'events:add_photographer' event.slug %}"
+            id="photographerForm"
+        >
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label for="photographerSearch" class="form-label">
+                    Search registered users
+                </label>
+
+                <input
+                    type="text"
+                    class="form-control"
+                    id="photographerSearch"
+                    placeholder="Enter full name or phone number..."
+                    autocomplete="off"
+                >
+
+                <div class="form-text">
+                    Search using at least 2 characters.
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div
+                id="photographerSuggestions"
+                class="list-group mb-3"
+            ></div>
+
+            <!-- Selected user -->
+            <div
+                id="selectedPhotographer"
+                class="alert alert-success d-none"
+            >
+                <strong>Selected user:</strong>
+                <span id="selectedName"></span>
+                <br>
+                <small id="selectedPhone"></small>
+            </div>
+
+            <input
+                type="hidden"
+                name="user_id"
+                id="selectedUserId"
+            >
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+                id="addPhotographerButton"
+                disabled
+            >
+                Add Photographer
+            </button>
+        </form>
+
+    </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const searchInput = document.getElementById("photographerSearch");
+    const suggestions = document.getElementById("photographerSuggestions");
+
+    const selectedUserId = document.getElementById("selectedUserId");
+    const selectedPhotographer = document.getElementById("selectedPhotographer");
+
+    const selectedName = document.getElementById("selectedName");
+    const selectedPhone = document.getElementById("selectedPhone");
+
+    const addButton = document.getElementById("addPhotographerButton");
+
+    const searchUrl = "{% url 'events:search_event_photographers' event.slug %}";
+
+    let debounceTimer = null;
+
+    function clearSelection() {
+        selectedUserId.value = "";
+        selectedPhotographer.classList.add("d-none");
+        addButton.disabled = true;
+    }
+
+    function showMessage(message) {
+        suggestions.innerHTML = "";
+
+        const item = document.createElement("div");
+        item.className = "list-group-item text-muted";
+        item.textContent = message;
+
+        suggestions.appendChild(item);
+    }
+
+    searchInput.addEventListener("input", function () {
+
+        const query = searchInput.value.trim();
+
+        clearSelection();
+        suggestions.innerHTML = "";
+
+        clearTimeout(debounceTimer);
+
+        if (query.length < 2) {
+            return;
+        }
+
+        debounceTimer = setTimeout(async function () {
+
+            showMessage("Searching users...");
+
+            try {
+
+                const response = await fetch(
+                    `${searchUrl}?q=${encodeURIComponent(query)}`,
+                    {
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Search request failed.");
+                }
+
+                const data = await response.json();
+
+                suggestions.innerHTML = "";
+
+                if (data.results.length === 0) {
+                    showMessage("No matching active users found.");
+                    return;
+                }
+
+                data.results.forEach(function (user) {
+
+                    const button = document.createElement("button");
+
+                    button.type = "button";
+                    button.className =
+                        "list-group-item list-group-item-action";
+
+                    const name = document.createElement("strong");
+                    name.textContent = user.full_name || "Unnamed user";
+
+                    const phone = document.createElement("small");
+                    phone.className = "d-block text-muted";
+                    phone.textContent = user.phone_number;
+
+                    button.appendChild(name);
+                    button.appendChild(phone);
+
+                    button.addEventListener("click", function () {
+
+                        selectedUserId.value = user.id;
+
+                        selectedName.textContent =
+                            user.full_name || "Unnamed user";
+
+                        selectedPhone.textContent =
+                            user.phone_number;
+
+                        selectedPhotographer.classList.remove("d-none");
+
+                        addButton.disabled = false;
+
+                        searchInput.value =
+                            `${user.full_name} (${user.phone_number})`;
+
+                        suggestions.innerHTML = "";
+                    });
+
+                    suggestions.appendChild(button);
+                });
+
+            } catch (error) {
+
+                showMessage(
+                    "Unable to search users. Please try again."
+                );
+
+                console.error(error);
+            }
+
+        }, 300);
+
+    });
+
+});
+</script>
 
                 {% for assignment in photographers %}
 

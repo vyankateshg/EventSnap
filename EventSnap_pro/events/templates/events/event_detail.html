@@ -431,6 +431,12 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
 
 </div>
+<a
+    href="{% url 'photos:moderation_queue' event.slug %}"
+    class="btn btn-outline-primary"
+>
+    Manage Event Photos
+</a>
 
 <script>
 function copyEventUrl() {

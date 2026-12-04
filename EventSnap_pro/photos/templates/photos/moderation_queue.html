@@ -1,0 +1,212 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Photo Moderation</h2>
+            <p class="text-muted mb-0">{{ event.title }}</p>
+        </div>
+
+        <form
+            method="POST"
+            action="{% url 'photos:cleanup_expired_photos' event.slug %}"
+            onsubmit="return confirm('Delete all expired photos for this event?');"
+        >
+            {% csrf_token %}
+            <button class="btn btn-outline-danger">
+                Clean Expired Photos
+            </button>
+        </form>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Pending Photos -->
+    <section class="mb-5">
+        <h4 class="mb-3">
+            Pending Approval
+            <span class="badge bg-warning text-dark">
+                {{ pending_photos|length }}
+            </span>
+        </h4>
+
+        <div class="row g-3">
+
+            {% for photo in pending_photos %}
+                <div class="col-md-4 col-lg-3">
+                    <div class="card h-100 shadow-sm">
+
+                        <img
+                            src="{{ photo.image.url }}"
+                            class="card-img-top"
+                            style="height: 200px; object-fit: cover;"
+                            alt="Pending event photo"
+                        >
+
+                        <div class="card-body">
+                            <strong>{{ photo.uploader.full_name }}</strong>
+
+                            <p class="small text-muted mb-3">
+                                {{ photo.uploaded_at|date:"d M Y, h:i A" }}
+                            </p>
+
+                            <form
+                                method="POST"
+                                action="{% url 'photos:approve_photo' event.slug photo.id %}"
+                                class="mb-2"
+                            >
+                                {% csrf_token %}
+                                <button class="btn btn-success btn-sm w-100">
+                                    Approve
+                                </button>
+                            </form>
+
+                            <form
+                                method="POST"
+                                action="{% url 'photos:hide_photo' event.slug photo.id %}"
+                            >
+                                {% csrf_token %}
+                                <button class="btn btn-outline-danger btn-sm w-100">
+                                    Reject / Hide
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+
+            {% empty %}
+                <div class="col-12">
+                    <div class="alert alert-light border">
+                        No photos are waiting for approval.
+                    </div>
+                </div>
+            {% endfor %}
+
+        </div>
+    </section>
+
+    <!-- Approved Photos -->
+    <section class="mb-5">
+        <h4 class="mb-3">Published Photos</h4>
+
+        <div class="row g-3">
+
+            {% for photo in approved_photos %}
+                <div class="col-md-4 col-lg-3">
+                    <div class="card h-100 shadow-sm">
+
+                        <img
+                            src="{{ photo.image.url }}"
+                            class="card-img-top"
+                            style="height: 200px; object-fit: cover;"
+                            alt="Approved event photo"
+                        >
+
+                        <div class="card-body">
+                            <strong>{{ photo.uploader.full_name }}</strong>
+
+                            <p class="small text-success">
+                                Approved
+                            </p>
+
+                            <form
+                                method="POST"
+                                action="{% url 'photos:hide_photo' event.slug photo.id %}"
+                                class="mb-2"
+                            >
+                                {% csrf_token %}
+                                <button class="btn btn-warning btn-sm w-100">
+                                    Hide Photo
+                                </button>
+                            </form>
+
+                            <form
+                                method="POST"
+                                action="{% url 'photos:delete_photo' event.slug photo.id %}"
+                                onsubmit="return confirm('Permanently remove this image file?');"
+                            >
+                                {% csrf_token %}
+                                <button class="btn btn-outline-danger btn-sm w-100">
+                                    Delete Photo
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+
+            {% empty %}
+                <div class="col-12">
+                    <div class="alert alert-light border">
+                        No approved photos yet.
+                    </div>
+                </div>
+            {% endfor %}
+
+        </div>
+    </section>
+
+    <!-- Hidden Photos -->
+    <section>
+        <h4 class="mb-3">Hidden Photos</h4>
+
+        <div class="row g-3">
+
+            {% for photo in hidden_photos %}
+                <div class="col-md-4 col-lg-3">
+                    <div class="card h-100 shadow-sm">
+
+                        {% if photo.image %}
+                            <img
+                                src="{{ photo.image.url }}"
+                                class="card-img-top"
+                                style="height: 200px; object-fit: cover;"
+                                alt="Hidden event photo"
+                            >
+                        {% endif %}
+
+                        <div class="card-body">
+                            <strong>{{ photo.uploader.full_name }}</strong>
+
+                            <p class="small text-muted">
+                                Hidden from public display
+                            </p>
+
+                            <form
+                                method="POST"
+                                action="{% url 'photos:delete_photo' event.slug photo.id %}"
+                                onsubmit="return confirm('Delete this photo permanently?');"
+                            >
+                                {% csrf_token %}
+                                <button class="btn btn-outline-danger btn-sm w-100">
+                                    Delete Photo
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+
+            {% empty %}
+                <div class="col-12">
+                    <div class="alert alert-light border">
+                        No hidden photos.
+                    </div>
+                </div>
+            {% endfor %}
+
+        </div>
+    </section>
+
+</div>
+{% endblock %}

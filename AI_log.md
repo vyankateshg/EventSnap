@@ -44,6 +44,359 @@
 * **Status:** Confirmed **EventSnap**.
 
 ---
+### Prompts  ###
+## prompt 1 ##
+You are a Senior Django Full-Stack Developer with 10+ years of experience, senior-level knowledge of Bootstrap 5, and a background in system design at product-based companies.
+
+**Project Context:**\
+Use the following documentation to understand the project requirements and architecture:
+
+**Task:**\
+Develop the complete code for the `accounts` app, focusing strictly on user-related features:
+
+1. **Models & Managers:** Use `AbstractBaseUser` for the user model. Include `phone_number` as the `USERNAME_FIELD`, along with [list any other fields like `email`, `full_name`]. Create a `manager.py` with a `CustomUserManager` class overriding `create_user` and `create_superuser`. Ensure `objects = CustomUserManager()` is explicitly defined in `models.py`. Do not add custom validator classes in `models.py`.
+2. **Views :** Create views for Registration, Login, Logout, and Update Profile. Include proper backend validation for fields and passwords, alongside clean error handling.
+3. **Templates:** Create responsive Bootstrap 5 templates for all views with proper frontend validation.
+4. **Configuration:** Do not write the full `settings.py` file; instead, provide a clear checklist of what I need to add or update in `settings.py` and the main `urls.py` to make this app work.
+
+**Scope:**\
+Work *only* on the `accounts` app. Do not generate code for any other apps or attempt to build the rest of the project in this response.
+
+**Expected Output:**\
+Production-ready, well-commented code organized clearly by file name (`models.py`, `manager.py`, `views.py`, `urls.py`, and HTML templates).
+
+## prompt 2 ##
+
+let's start building the photos App — Single-Image Upload, EXIF Stripping & Hybrid Approval
+
+Task:
+
+1 Link event (ForeignKey -> Event) and uploader (ForeignKey -> User), plus a single image (ImageField using UUID file paths), file_size_bytes, mime_type, status (PENDING, APPROVED, HIDDEN, DELETED), uploaded_at, and expires_at (no custom validator classes in models.py).
+
+
+
+2 Build Upload View & Image Processing Helper (No forms.py):\
+\
+In the upload view (request.FILES.getlist("images")), enforce event.max_batch_size (default 5) and event.max_file_size_mb (default 10 mb or other size is suitable for our project ), and&#x20;
+
+require consent_public_display to be checked if user wants to display the image in public display.
+
+2.1\
+Validate file extension (.jpg, .jpeg, .png, .webp), MIME type, and run Pillow Image.verify() to reject corrupt or renamed files.
+
+2.2&#x20;
+
+&#x20;the single image file under a UUID filename (plus an optional resize helper if needed for display). and read development.md for working with meta data of the img&#x20;
+
+
+
+- 3 Enforce Hybrid Approval Rules (main)&#x20;
+
+{development.md file is not updated as we have changed the user.role (removed PHOTOGRAPHER due to we have chosen the event based photographer ) so work as the prompt not development.md for the approval rules ok}
+
+&#x20;
+
+if the user is allocated as the photographer of that particular event, the set status = "APPROVED" immediately after processing.&#x20;
+
+else  set status = "PENDING" so a MODERATOR_ORGANIZER reviews it first. and approve or reject it for public display&#x20;
+
+4 Moderation Queue & Takedown Views:&#x20;
+
+Build views and templates (photos/templates/photos/) for MODERATOR_ORGANIZER users to review PENDING visitor uploads (Approve or Reject/Hide), hide/delete any published photo, and clean up expired photos past retention_days
+
+
+## prompt 3 ##
+
+you did it wrong i am sending you an demo of implementing the manager.py approach from django.db import models
+# Create your models here.
+
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from .manager import CustomUserManager
+
+
+class User(AbstractUser):
+
+    username = None  # We don't need username anymore
+
+    phone = models.CharField(
+        max_length=15,
+        unique=True,
+        error_messages={
+            "unique": "A user with this phone number already exists."
+        }
+    )
+
+    ROLE_CHOICES = [
+        ("Admin", "Admin"),
+        ("Customer", "Customer"),
+    ]
+
+    role = models.CharField(
+        max_length=20,
+        choices=ROLE_CHOICES,
+        default="Customer"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # Use phone as the authentication field
+    USERNAME_FIELD = "phone"
+    REQUIRED_FIELDS = []
+
+    # Custom user manager
+    objects = CustomUserManager()
+
+    def __str__(self):
+        return f"{self.phone} ({self.role})"
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth import authenticate
+from django.contrib.auth import login as auth_login
+from django.contrib.auth import logout as auth_logout
+
+from .models import User
+
+
+# =========================
+# CUSTOMER REGISTRATION
+# =========================
+
+def register_page(request):
+
+    if request.method == "POST":
+
+        phone = request.POST.get("phone", "").strip()
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+        password = request.POST.get("password")
+        confirm_password = request.POST.get("confirm_password")
+
+        if not phone or not password:
+            messages.error(request, "Phone number and password are required.")
+            return redirect("register_page")
+
+        if password != confirm_password:
+            messages.error(request, "Passwords do not match.")
+            return redirect("register_page")
+
+        if User.objects.filter(phone=phone).exists():
+            messages.error(request, "This phone number is already registered.")
+            return redirect("register_page")
+
+        user = User.objects.create_user(
+            phone=phone,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            role="Customer"
+        )
+
+        messages.success(request, "Registration successful! Please login.")
+        return redirect("login_page")
+
+    return render(request, "accounts/register.html")
+
+
+# =========================
+# CUSTOMER LOGIN
+# =========================
+def _is_admin(user):
+    if user.is_superuser:
+        return True
+    role = getattr(user, "role", "")
+    return isinstance(role, str) and role.strip().lower() in {"admin", "administrator"}
+
+
+def login_page(request):
+    if request.user.is_authenticated:
+        if _is_admin(request.user):
+            return redirect("admin_dashboard")
+        return redirect("customer_dashboard")
+
+    if request.method == "POST":
+        phone = request.POST.get("phone", "").strip()
+        password = request.POST.get("password")
+
+        user = authenticate(
+            request,
+            phone=phone,
+            password=password
+        )
+
+        if user is not None:
+            auth_login(request, user)
+
+            messages.success(
+                request,
+                "Welcome back! You have logged in successfully."
+            )
+
+            # If the customer scanned a QR code before logging in, send them back to claim it
+            pending_token = request.session.get("pending_qr_token")
+            if pending_token and not _is_admin(user):
+                return redirect("claim_qr")
+
+            # Role-based dashboard redirect
+            if _is_admin(user):
+                return redirect("admin_dashboard")
+            return redirect("customer_dashboard")
+
+        else:
+            messages.error(request, "Invalid phone number or password.")
+            return redirect("login_page")
+
+    return render(request, "accounts/login.html")
+
+
+# =========================
+# CUSTOMER LOGOUT
+# =========================
+
+def logout_page(request):
+
+    if request.method == "POST":
+
+        auth_logout(request)
+
+        messages.success(
+            request,
+            "You have been successfully logged out."
+        )
+
+    return redirect("login_page")
+
+
+# =========================
+# UPDATE CUSTOMER PROFILE
+# =========================
+
+def update_profile(request):
+
+    if not request.user.is_authenticated:
+        messages.error(request, "Please login to update your profile.")
+        return redirect("login_page")
+
+    if request.method == "POST":
+
+        phone = request.POST.get("phone", "").strip()
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+
+        if not phone:
+            messages.error(request, "Phone number is required.")
+            return redirect("update_profile")
+
+        # Check whether another user already has this phone number
+        if User.objects.filter(phone=phone).exclude(
+            id=request.user.id
+        ).exists():
+
+            messages.error(
+                request,
+                "This phone number is already registered."
+            )
+
+            return redirect("update_profile")
+
+        user = request.user
+
+        user.phone = phone
+        user.first_name = first_name
+        user.last_name = last_name
+
+        user.save()
+
+        messages.success(request, "Profile updated successfully!")
+
+        return redirect("update_profile")
+
+    return render(request, "accounts/update_profile.html")
+
+
+from django.contrib.auth.models import BaseUserManager
+
+
+class CustomUserManager(BaseUserManager):
+
+    def create_user(self, phone, password=None, **extra_fields):
+
+        if not phone:
+            raise ValueError("Phone number is required.")
+
+        phone = phone.strip()
+
+        extra_fields.setdefault("role", "Customer")
+        extra_fields.setdefault("is_active", True)
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+
+        user = self.model(
+            phone=phone,
+            **extra_fields
+        )
+
+        user.set_password(password)
+        user.save(using=self._db)
+
+        return user
+
+    def create_superuser(self, phone, password=None, **extra_fields):
+
+        extra_fields["role"] = "Admin"
+        extra_fields["is_staff"] = True
+        extra_fields["is_superuser"] = True
+        extra_fields["is_active"] = True
+
+        if not password:
+            raise ValueError("Superuser must have a password.")
+
+        return self.create_user(
+            phone=phone,
+            password=password,
+            **extra_fields
+        )
+
+    def get_by_natural_key(self, phone):
+
+        return self.get(phone=phone)
+from django.urls import path
+from .views import *
+
+urlpatterns = [
+
+    path("register/", register_page, name="register_page"),
+
+    path("login/", login_page, name="login_page"),
+
+    path("logout/", logout_page, name="logout_page"),
+
+    path("update-profile/", update_profile, name="update_profile"),
+
+]
+now please give me updated code  use the role as our project not this demo code it is provided only for you understanding
+
+
+### prompt 4 ###
+so now lets' start the development of events App — Multi-Event Setup & Entry Flow 
+requirements :
+1 create event model event/models.py Define the organizer (fk tp user) and other field which are mentioned in development.md 
+2 Organizer Event Views & Templates: Build views and HTML templates (events/templates/events/) allowing a MODERATOR_ORGANIZER user to create and manage multiple events
+3 Event entries view : build e/<slug> so that the visitors , photographer and display screen  enter the active event context via link or QR code and allow the organizer to add the photographer for their praticular event and a organizer can add multiple event each with different screen , id and QR 
+
+
+## prompt 5 ##
+When I try to add a photographer to an event by phone number, I get the error: `No active photographer account found with this phone number.`&#x20;
+
+We don't need a separate `photographer` role on the global `User` model. Since photographers are already assigned per event, any regular registered user should be able to be added as a photographer for a specific event—and still attend other events as a normal visitor without role conflicts.  and i want to update an feature for the organizer , when he add a&#x20;
+
+##### Event Photographers    he should get a user recomendation list as per his posted phone no or username in the input box&#x20;
+
+
+
+
 ### 7. Removing Django App Count & User-Related Work from `ARCHITECTURE.md`
 * **Summary of Prompt:** Asked to update `ARCHITECTURE.md` with the number of Django apps, user roles, modules/sub-modules, and app responsibilities while keeping complexity low and retaining all features from `ASSUMPTIONS.md`.
 * **AI Output & Value:** Produced an updated `ARCHITECTURE.md` version that broke down 3 Django apps (`events`, `photos`, `slideshow`), user roles, and modules/sub-modules.

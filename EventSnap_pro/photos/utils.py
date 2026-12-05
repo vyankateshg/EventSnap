@@ -1,118 +1,163 @@
+"""
+Image validation and sanitising helpers for the photos app.
 
+The browser-supplied filename and MIME type are only *hints*. The format
+that Pillow actually decodes decides what is stored, and every accepted
+image is re-encoded so EXIF/GPS metadata never reaches the stored file.
+"""
+
+import logging
 from io import BytesIO
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+logger = logging.getLogger(__name__)
 
-ALLOWED_FORMATS = {
-    ".jpg": ("JPEG", "image/jpeg"),
-    ".jpeg": ("JPEG", "image/jpeg"),
-    ".png": ("PNG", "image/png"),
-    ".webp": ("WEBP", "image/webp"),
+
+# Pillow format name -> (stored extension, MIME type)
+FORMAT_INFO = {
+    "JPEG": ("jpg", "image/jpeg"),
+    "PNG": ("png", "image/png"),
+    "WEBP": ("webp", "image/webp"),
 }
+
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+# Real browsers and operating systems report these for valid images.
+MIME_ALIASES = {
+    "image/jpg": "image/jpeg",
+    "image/pjpeg": "image/jpeg",
+    "image/x-png": "image/png",
+}
+
+ACCEPTED_MIME_TYPES = {mime for _, mime in FORMAT_INFO.values()}
+
+# Some platforms (older Windows/Android, missing WebP registry entries)
+# send no useful MIME type. Pillow remains the source of truth for those.
+GENERIC_MIME_TYPES = {"", "application/octet-stream", "binary/octet-stream"}
+
+# Stays below Pillow's own decompression-bomb warning threshold (~89 MP).
+MAX_PIXELS = 80_000_000
+
+# Longest edge of the stored image. Keeps slideshow files small and fast.
+MAX_DIMENSION = getattr(settings, "PHOTO_MAX_DIMENSION", 2560)
 
 
 class PhotoProcessingError(Exception):
-    pass
+    """Raised with a user-safe message when an upload cannot be accepted."""
+
+
+def _normalise_mime(content_type):
+    value = (content_type or "").split(";")[0].strip().lower()
+    return MIME_ALIASES.get(value, value)
 
 
 def process_uploaded_image(uploaded_file):
     """
-    Validate and sanitize an uploaded image.
+    Validate and sanitise one uploaded image.
 
     Returns:
         ContentFile: Clean image bytes without EXIF metadata.
-        str: Final file extension.
-        str: Validated MIME type.
+        str: Extension (without dot) matching the real image format.
+        str: MIME type matching the real image format.
+
+    Raises:
+        PhotoProcessingError: with a message that is safe to show the user.
     """
 
-    original_name = uploaded_file.name or ""
-    extension = Path(original_name).suffix.lower()
+    extension = Path(uploaded_file.name or "").suffix.lower()
 
-    if extension not in ALLOWED_FORMATS:
+    if extension not in ALLOWED_EXTENSIONS:
         raise PhotoProcessingError(
             "Only JPG, JPEG, PNG and WEBP images are allowed."
         )
 
-    expected_format, expected_mime = ALLOWED_FORMATS[extension]
+    declared_mime = _normalise_mime(
+        getattr(uploaded_file, "content_type", "")
+    )
 
-    # Browser-provided MIME type is checked, but not trusted alone.
-    if uploaded_file.content_type != expected_mime:
+    # Reject clearly wrong declared types (for example text/plain), but
+    # tolerate generic ones. The decoded format is verified below anyway.
+    if (
+        declared_mime not in GENERIC_MIME_TYPES
+        and declared_mime not in ACCEPTED_MIME_TYPES
+    ):
         raise PhotoProcessingError(
-            "The uploaded file MIME type does not match its extension."
+            "Only JPG, JPEG, PNG and WEBP images are allowed."
         )
 
     try:
+        # Pass 1: identify the real format and check integrity.
         uploaded_file.seek(0)
 
-        # First pass: verify file integrity.
-        with Image.open(uploaded_file) as image:
-            actual_format = image.format
-            image.verify()
+        with Image.open(uploaded_file) as probe:
+            detected_format = probe.format
+            width, height = probe.size
 
-        if actual_format != expected_format:
-            raise PhotoProcessingError(
-                "The file content does not match its extension."
-            )
+            if detected_format not in FORMAT_INFO:
+                raise PhotoProcessingError(
+                    "Only JPG, JPEG, PNG and WEBP images are allowed."
+                )
 
-        # Second pass: reopen after verify(), load and orient.
+            if width * height > MAX_PIXELS:
+                raise PhotoProcessingError(
+                    "This image has too many pixels. "
+                    "Please upload a smaller image."
+                )
+
+            probe.verify()
+
+        # Pass 2: verify() leaves the image unusable, so reopen to decode.
         uploaded_file.seek(0)
 
         with Image.open(uploaded_file) as image:
             image.load()
 
-            if image.format != expected_format:
-                raise PhotoProcessingError(
-                    "Invalid image format."
-                )
-
-            oriented_image = ImageOps.exif_transpose(image)
+            processed = ImageOps.exif_transpose(image)
+            processed.thumbnail(
+                (MAX_DIMENSION, MAX_DIMENSION),
+                Image.Resampling.LANCZOS,
+            )
 
             output = BytesIO()
 
-            if expected_format == "JPEG":
-                # JPEG does not support transparency.
-                if oriented_image.mode not in ("RGB", "L"):
-                    oriented_image = oriented_image.convert("RGB")
+            # Pillow only writes metadata that is passed explicitly,
+            # so re-saving here strips EXIF/GPS data.
+            if detected_format == "JPEG":
+                if processed.mode not in ("RGB", "L"):
+                    processed = processed.convert("RGB")
 
-                oriented_image.save(
+                processed.save(
                     output,
                     format="JPEG",
-                    quality=90,
-                    optimize=True
+                    quality=88,
+                    optimize=True,
                 )
 
-            elif expected_format == "PNG":
-                if oriented_image.mode not in (
-                    "RGB", "RGBA", "L", "LA", "P"
-                ):
-                    oriented_image = oriented_image.convert("RGBA")
+            elif detected_format == "PNG":
+                if processed.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+                    processed = processed.convert("RGBA")
 
-                oriented_image.save(
-                    output,
-                    format="PNG",
-                    optimize=True
-                )
+                processed.save(output, format="PNG", optimize=True)
 
-            elif expected_format == "WEBP":
-                if oriented_image.mode not in ("RGB", "RGBA"):
-                    oriented_image = oriented_image.convert("RGB")
+            else:  # WEBP
+                if processed.mode not in ("RGB", "RGBA"):
+                    processed = processed.convert("RGB")
 
-                oriented_image.save(
+                processed.save(
                     output,
                     format="WEBP",
-                    quality=90,
-                    method=6
+                    quality=88,
+                    method=4,
                 )
 
-            output.seek(0)
+        stored_extension, stored_mime = FORMAT_INFO[detected_format]
 
-            clean_file = ContentFile(output.read())
-
-        return clean_file, extension.lstrip("."), expected_mime
+        return ContentFile(output.getvalue()), stored_extension, stored_mime
 
     except PhotoProcessingError:
         raise
@@ -121,9 +166,13 @@ def process_uploaded_image(uploaded_file):
         UnidentifiedImageError,
         OSError,
         ValueError,
+        SyntaxError,  # Pillow raises this for some corrupt PNG chunks.
+        EOFError,
         Image.DecompressionBombError,
-        Image.DecompressionBombWarning,
     ) as error:
+        logger.info(
+            "Rejected upload %r: %s", uploaded_file.name, error
+        )
         raise PhotoProcessingError(
             "Invalid, corrupt or unsafe image file."
         ) from error

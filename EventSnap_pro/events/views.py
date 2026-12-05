@@ -1,35 +1,21 @@
-from django.shortcuts import render
-
-# Create your views here.
-
 import base64
 from functools import wraps
 from io import BytesIO
 
 import qrcode
 
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model
-from django.db.models import Q
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib import messages
-
-from .models import Event, EventPhotographer
-
-User = get_user_model()
-
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
-from django.http import HttpResponseForbidden
-from django.shortcuts import render, redirect, get_object_or_404
+from django.db.models import Q
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import Event, EventPhotographer
-
 
 User = get_user_model()
 
@@ -95,6 +81,29 @@ def generate_qr_code(url):
     ).decode("utf-8")
 
     return f"data:image/png;base64,{encoded_image}"
+
+
+# --------------------------------------------------
+# HELPER: PUBLIC URL FOR QR CODES
+# --------------------------------------------------
+
+def build_public_url(request, path):
+    """
+    Build an absolute URL that phones can open.
+
+    If the organizer browses the dashboard as http://localhost:8000,
+    request.build_absolute_uri() would put "localhost" into the QR code,
+    which no other device can reach. Set SITE_BASE_URL (for example
+    http://192.168.1.20:8000 or https://eventsnap.example.com) to
+    override the host used for QR codes and shared links.
+    """
+
+    base_url = getattr(settings, "SITE_BASE_URL", "").rstrip("/")
+
+    if base_url:
+        return f"{base_url}{path}"
+
+    return request.build_absolute_uri(path)
 
 
 # --------------------------------------------------
@@ -228,11 +237,9 @@ def event_detail(request, slug):
         event=event
     ).select_related("photographer", "added_by")
 
-    entry_url = request.build_absolute_uri(
-        reverse(
-            "events:event_entry",
-            kwargs={"slug": event.slug}
-        )
+    entry_url = build_public_url(
+        request,
+        reverse("events:event_entry", kwargs={"slug": event.slug})
     )
 
     qr_code = generate_qr_code(entry_url)
@@ -325,24 +332,24 @@ def toggle_event_status(request, slug):
 # --------------------------------------------------
 # 6. ADD PHOTOGRAPHER TO EVENT
 # --------------------------------------------------
+
 @login_required
 @organizer_required
 def add_photographer(request, slug):
 
-    event = get_object_or_404(
-        Event,
-        slug=slug,
-        organizer=request.user
-    )
+    event = get_organizer_event(request, slug)
 
     if request.method != "POST":
-        return redirect("events:organizer_event_detail", slug=slug)
+        return redirect("events:event_detail", slug=slug)
 
     user_id = request.POST.get("user_id", "").strip()
 
     if not user_id:
-        messages.error(request, "Please select a user from the recommendation list.")
-        return redirect("events:organizer_event_detail", slug=slug)
+        messages.error(
+            request,
+            "Please select a user from the recommendation list."
+        )
+        return redirect("events:event_detail", slug=slug)
 
     photographer = get_object_or_404(
         User,
@@ -369,7 +376,9 @@ def add_photographer(request, slug):
             "This user is already assigned to this event."
         )
 
-    return redirect("events:organizer_event_detail", slug=slug)
+    return redirect("events:event_detail", slug=slug)
+
+
 # --------------------------------------------------
 # 7. REMOVE PHOTOGRAPHER FROM EVENT
 # --------------------------------------------------
@@ -402,81 +411,10 @@ def remove_photographer(request, slug, photographer_id):
     )
 
 
-# ==================================================
-# PUBLIC EVENT ENTRY
-# ==================================================
-
-
 # --------------------------------------------------
-# 8. EVENT ENTRY
+# 8. SEARCH USERS TO ASSIGN AS PHOTOGRAPHERS
 # --------------------------------------------------
 
-def event_entry(request, slug):
-
-    event = get_object_or_404(
-        Event,
-        slug=slug,
-        is_active=True
-    )
-
-    return render(
-        request,
-        "events/event_entry.html",
-        {"event": event}
-    )
-
-
-# --------------------------------------------------
-# 9. PHOTOGRAPHER EVENT ENTRY
-# --------------------------------------------------
-
-@login_required
-def photographer_entry(request, slug):
-
-    event = get_object_or_404(
-        Event,
-        slug=slug,
-        is_active=True
-    )
-
-    assignment = EventPhotographer.objects.filter(
-        event=event,
-        photographer=request.user
-    ).exists()
-
-    if not assignment:
-        messages.error(
-            request,
-            "You are not assigned as a photographer for this event."
-        )
-        return redirect("events:event_entry", slug=slug)
-
-    return render(
-        request,
-        "events/photographer_entry.html",
-        {
-            "event": event
-        }
-    )
-
-
-# --------------------------------------------------
-# 10. DISPLAY SCREEN ENTRY
-# --------------------------------------------------
-
-def display_entry(request, slug):
-
-    event = get_object_or_404(
-        Event,
-        slug=slug,
-        is_active=True
-    )
-
-    return render(
-        request,
-        "events/display_entry.html",
-        {"event": event}
-    )
 @login_required
 @organizer_required
 def search_event_photographers(request, slug):
@@ -485,11 +423,7 @@ def search_event_photographers(request, slug):
     Only the organizer of this event can search for users.
     """
 
-    event = get_object_or_404(
-        Event,
-        slug=slug,
-        organizer=request.user
-    )
+    event = get_organizer_event(request, slug)
 
     query = request.GET.get("q", "").strip()
 
@@ -520,27 +454,95 @@ def search_event_photographers(request, slug):
     return JsonResponse({"results": results})
 
 
+# ==================================================
+# PUBLIC EVENT ENTRY
+# ==================================================
+
+
+# --------------------------------------------------
+# 9. EVENT ENTRY (PUBLIC LANDING PAGE)
+# --------------------------------------------------
+
+def event_entry(request, slug):
+    """
+    Public landing page opened from the QR code or link.
+
+    The page stays reachable for inactive events (uploads are simply
+    closed), as described in the project documentation.
+    """
+
+    event = get_object_or_404(Event, slug=slug)
+
+    is_organizer = (
+        request.user.is_authenticated
+        and event.organizer_id == request.user.id
+    )
+
+    is_photographer = (
+        request.user.is_authenticated
+        and EventPhotographer.objects.filter(
+            event=event,
+            photographer=request.user
+        ).exists()
+    )
+
+    return render(
+        request,
+        "events/event_entry.html",
+        {
+            "event": event,
+            "is_organizer": is_organizer,
+            "is_photographer": is_photographer,
+        }
+    )
+
+
+# --------------------------------------------------
+# 10. PHOTOGRAPHER EVENT ENTRY
+# --------------------------------------------------
+
 @login_required
-@organizer_required
-def organizer_event_detail(request, slug):
+def photographer_entry(request, slug):
 
     event = get_object_or_404(
         Event,
         slug=slug,
-        organizer=request.user
+        is_active=True
     )
 
-    photographers = EventPhotographer.objects.filter(
-        event=event
-    ).select_related("photographer", "added_by")
+    is_assigned = EventPhotographer.objects.filter(
+        event=event,
+        photographer=request.user
+    ).exists()
 
-    context = {
-        "event": event,
-        "photographers": photographers,
-    }
+    if not is_assigned:
+        messages.error(
+            request,
+            "You are not assigned as a photographer for this event."
+        )
+        return redirect("events:event_entry", slug=slug)
 
     return render(
         request,
-        "events/event_detail.html",
-        context
+        "events/photographer_entry.html",
+        {"event": event}
+    )
+
+
+# --------------------------------------------------
+# 11. DISPLAY SCREEN ENTRY
+# --------------------------------------------------
+
+def display_entry(request, slug):
+
+    event = get_object_or_404(
+        Event,
+        slug=slug,
+        is_active=True
+    )
+
+    return render(
+        request,
+        "events/display_entry.html",
+        {"event": event}
     )

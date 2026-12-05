@@ -1,71 +1,90 @@
-
 {% extends "base.html" %}
+
+{% block title %}Upload Photos | {{ event.title }}{% endblock %}
 
 {% block content %}
 <div class="container py-5">
-
     <div class="row justify-content-center">
         <div class="col-lg-7">
 
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4">
 
-                    <h3 class="mb-2">Upload Event Photos</h3>
+                    <h3 class="mb-1">Upload Event Photos</h3>
 
-                    <p class="text-muted">
+                    <p class="text-muted mb-3">
                         Event: <strong>{{ event.title }}</strong>
                     </p>
 
-                    {% if messages %}
-                        {% for message in messages %}
-                            <div class="alert alert-{{ message.tags }}">
-                                {{ message }}
-                            </div>
-                        {% endfor %}
+                    {# Flash messages are rendered once by base.html #}
+
+                    {% if is_trusted_uploader %}
+                        <div class="alert alert-success py-2">
+                            Your photos are published immediately.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-secondary py-2">
+                            Your photos will appear on the screen after
+                            the organizer approves them.
+                        </div>
                     {% endif %}
 
-                    <div class="alert alert-info">
-                        <ul class="mb-0">
-                            <li>
-                                Maximum {{ event.max_batch_size }} images per upload.
-                            </li>
-                            <li>
-                                Maximum {{ event.max_file_size_mb }} MB per image.
-                            </li>
-                            <li>
-                                Supported formats: JPG, JPEG, PNG and WEBP.
-                            </li>
-                        </ul>
-                    </div>
+                    <ul class="small text-muted ps-3 mb-4">
+                        <li>Up to {{ max_batch_size }} images per upload.</li>
+                        <li>Up to {{ max_file_size_mb }} MB per image.</li>
+                        <li>Supported formats: JPG, JPEG, PNG and WEBP.</li>
+                    </ul>
 
                     {% if user.consent_public_display %}
 
                         <form
-                            method="POST"
+                            method="post"
                             enctype="multipart/form-data"
+                            id="uploadForm"
+                            data-max-files="{{ max_batch_size }}"
+                            data-max-mb="{{ max_file_size_mb }}"
+                            novalidate
                         >
                             {% csrf_token %}
 
                             <div class="mb-3">
-                                <label class="form-label">
+                                <label for="images" class="form-label">
                                     Select your photos
                                 </label>
 
                                 <input
                                     type="file"
+                                    id="images"
                                     name="images"
                                     class="form-control"
-                                    accept=".jpg,.jpeg,.png,.webp"
+                                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                                     multiple
                                     required
                                 >
                             </div>
 
+                            <div
+                                id="clientError"
+                                class="alert alert-danger d-none"
+                                role="alert"
+                            ></div>
+
+                            <ul
+                                id="fileList"
+                                class="list-group mb-3"
+                            ></ul>
+
                             <button
                                 type="submit"
+                                id="uploadButton"
                                 class="btn btn-primary w-100"
                             >
-                                Upload Photos
+                                <span
+                                    id="uploadSpinner"
+                                    class="spinner-border spinner-border-sm me-2 d-none"
+                                    aria-hidden="true"
+                                ></span>
+                                <span id="uploadLabel">Upload Photos</span>
                             </button>
                         </form>
 
@@ -88,11 +107,116 @@
 
                     {% endif %}
 
+                    <a
+                        href="{% url 'events:event_entry' event.slug %}"
+                        class="d-inline-block mt-3 small"
+                    >
+                        &larr; Back to event
+                    </a>
+
                 </div>
             </div>
 
         </div>
     </div>
-
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById("uploadForm");
+    if (!form) { return; }
+
+    const input = document.getElementById("images");
+    const list = document.getElementById("fileList");
+    const errorBox = document.getElementById("clientError");
+    const button = document.getElementById("uploadButton");
+    const spinner = document.getElementById("uploadSpinner");
+    const label = document.getElementById("uploadLabel");
+
+    const maxFiles = parseInt(form.dataset.maxFiles, 10);
+    const maxBytes = parseInt(form.dataset.maxMb, 10) * 1024 * 1024;
+    const allowed = /\.(jpe?g|png|webp)$/i;
+
+    function formatSize(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function validate(files) {
+        if (files.length === 0) {
+            return "Please select at least one image.";
+        }
+        if (files.length > maxFiles) {
+            return "You can upload a maximum of " + maxFiles + " images at once.";
+        }
+        for (const file of files) {
+            if (!allowed.test(file.name)) {
+                return file.name + ": only JPG, PNG and WEBP images are allowed.";
+            }
+            if (file.size > maxBytes) {
+                return file.name + " is " + formatSize(file.size) +
+                    ", which is over the " + form.dataset.maxMb + " MB limit.";
+            }
+        }
+        return "";
+    }
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.toggle("d-none", message === "");
+    }
+
+    input.addEventListener("change", function () {
+        const files = Array.from(input.files);
+
+        list.innerHTML = "";
+
+        files.forEach(function (file) {
+            const item = document.createElement("li");
+            item.className =
+                "list-group-item d-flex align-items-center gap-3";
+
+            const preview = document.createElement("img");
+            preview.width = 48;
+            preview.height = 48;
+            preview.className = "rounded";
+            preview.style.objectFit = "cover";
+            preview.alt = "";
+            preview.src = URL.createObjectURL(file);
+            preview.onload = function () {
+                URL.revokeObjectURL(preview.src);
+            };
+
+            const name = document.createElement("span");
+            name.className = "flex-grow-1 text-truncate";
+            name.textContent = file.name;
+
+            const size = document.createElement("small");
+            size.className = "text-muted";
+            size.textContent = formatSize(file.size);
+
+            item.append(preview, name, size);
+            list.appendChild(item);
+        });
+
+        showError(files.length ? validate(files) : "");
+    });
+
+    form.addEventListener("submit", function (event) {
+        const message = validate(Array.from(input.files));
+
+        if (message) {
+            event.preventDefault();
+            showError(message);
+            return;
+        }
+
+        // Prevent double submits, which would store every photo twice.
+        button.disabled = true;
+        spinner.classList.remove("d-none");
+        label.textContent = "Uploading…";
+    });
+})();
+</script>
 {% endblock %}

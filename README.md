@@ -1,95 +1,297 @@
-EventSnap – Interactive Event Photo Upload & Live Slideshow Platform
 
-EventSnap is a Django web application where event visitors and authorized photographers upload photos for display on a slideshow screen, with hybrid approval (photographer uploads auto-approved; visitor uploads reviewed by a moderator), multi-event support, and returning-user photo replay.
+# EventSnap – Interactive Event Photo Upload & Live Slideshow Platform
 
-What the App Does
+EventSnap is a Django-based multi-event photo-sharing platform that allows event visitors and assigned photographers to upload photos for display on live slideshow screens.
 
-Multi-Event & Account Flow: Supports multiple events managed by organizers and attended by returning visitors or photographers using a custom AbstractBaseUser model with phone_number as USERNAME_FIELD and CustomUserManager in manager.py (without facial recognition).
+The platform provides event management, authenticated photo uploads, hybrid photo moderation, public galleries, returning-user photo replay, and independent slideshow playback across multiple displays.
 
-Hybrid Photo Upload & Approval: Validates image uploads (JPEG, PNG, WebP, up to 10 MB per file and 5 files per batch), strips EXIF/GPS metadata, auto-approves (APPROVED) authorized photographer uploads, and routes visitor uploads into a PENDING moderation queue.
+EventSnap is designed for real-world events where organizers want to collect participant photos and display approved pictures on smart TVs or computer screens.
 
-Live Venue Slideshow: Displays approved photos on a smart TV or computer browser for a configurable slide duration (default 6 seconds), prioritizing new arrivals and eligible returning-user history via lightweight polling and browser image preloading.
+---
 
-Privacy & Moderation Controls: Requires explicit public-display consent, exposes only display names on the public screen (never phone numbers or emails), and lets moderators/organizers approve, reject/hide, or delete photos.
+## What the Application Does
 
-Tech Stack
+### 1. Multi-Event Management
 
-Backend & Web Framework: Python 3.12+ and Django (standard models, views, and templates + lightweight vanilla JS polling for live slideshow updates; no Django forms.py or PermissionsMixin)
+- Organizers can create and manage multiple events.
+- Each event has a unique public URL and QR/link entry point.
+- Visitors can participate in multiple events using one account.
+- Every event maintains its own photos, photographers, moderation, and slideshow.
+- Events can be activated or deactivated independently.
 
-Image Processing: Pillow (format/integrity validation, EXIF/GPS stripping, UUID file storage)
+### 2. User Accounts & Event-Specific Photographer Assignment
 
-Frontend Styling: Bootstrap 5 or Tailwind CSS + HTML5/CSS3
+EventSnap uses a custom Django User model based on `AbstractBaseUser`.
 
-Database: SQLite (local development) / PostgreSQL (production deployment)
+- Phone number is used as the login identifier.
+- `CustomUserManager` handles user creation.
+- Users have one of two global roles:
+  - `VISITOR`
+  - `MODERATOR_ORGANIZER`
+- Organizers can assign existing registered users as photographers for individual events.
+- Photographer privileges are event-specific, not global.
+- A user can be a visitor at one event and a photographer at another.
+- No facial recognition is used for user identification.
 
-User Roles
+### 3. Hybrid Photo Upload & Approval
 
-Visitor (Attendee): Opens the event link or QR code, uses/creates their visitor account details (full name and phone/email), checks required public-display consent, uploads photos (entering the PENDING review queue), and views/downloads permitted event photos.
+EventSnap uses a hybrid moderation workflow.
 
-Photographer: Authorized event contributor whose validated uploads are automatically approved (APPROVED) and enter the live slideshow queue right away.
+| Uploader | Initial Approval Status |
+|---|---|
+| Event Organizer | `APPROVED` |
+| Assigned Event Photographer | `APPROVED` |
+| Regular Visitor | `PENDING` |
 
-Photo Moderator / Event Organizer: Reviews PENDING visitor uploads (Approve or Reject/Hide), configures event settings (slide duration, file/batch limits, retention period), and hides/deletes any published photo at any time.
+Upload features:
 
-Setup and Run Instructions
+- JPEG, PNG, and WebP support.
+- Maximum 10 MB per image by default.
+- Maximum 5 images per upload batch by default.
+- Server-side image validation using Pillow.
+- EXIF/GPS metadata removal.
+- UUID-based image storage.
+- Explicit public-display consent.
 
-1. Clone the Repository and Enter the Project Directory
+Organizers can approve visitor uploads, hide published photos, and delete photos.
 
+### 4. Public Event Gallery & Downloads
+
+- Event landing pages are publicly accessible.
+- Approved event photos are publicly viewable.
+- Approved photos can be downloaded.
+- Pending, hidden, deleted, and expired photos are excluded.
+- Inactive events retain read-only access to their approved-photo galleries, subject to retention rules.
+
+### 5. Live Venue Slideshow
+
+EventSnap displays eligible approved photos on smart TVs and computer browsers.
+
+Features:
+
+- Configurable slide duration (default: 6 seconds).
+- Priority for newly approved photos.
+- Returning-user photo replay within the same event.
+- Fair interleaving of photos across uploaders.
+- Lightweight JavaScript polling.
+- Browser image preloading.
+
+**Multiple display support:**
+
+All slideshow screens connected to the same event use the same approved-photo pool, but each screen maintains its own independent playback position.
+
+For example, two screens can display different photos at the same time without advancing or consuming each other's playback progress.
+
+Custom per-screen playlists are not included in the MVP.
+
+### 6. Returning-User Photo Replay
+
+- Returning users are identified through their authenticated accounts.
+- Users can control replay through the `allow_return_replay` preference.
+- Only eligible approved photos from the same event can be replayed.
+- Photos from one event are never replayed in another event.
+- Pending, hidden, deleted, and expired photos are excluded.
+
+### 7. Event Lifecycle
+
+When an event is deactivated:
+
+- Its public landing page remains accessible.
+- Its approved-photo gallery remains accessible in read-only mode.
+- Existing eligible photos remain downloadable, subject to retention.
+- New uploads are blocked.
+- Slideshow playback stops.
+- Authorized organizers can still manage the event.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, Django |
+| Frontend | HTML5, CSS3, Bootstrap 5 |
+| Client-side interactions | Vanilla JavaScript |
+| Database | SQLite (development), PostgreSQL (production) |
+| Image Processing | Pillow |
+| Media Storage | Local filesystem (development), S3-compatible storage (production) |
+| Live Slideshow Updates | JavaScript Fetch API and JSON polling |
+
+### Architecture Approach
+
+- Standard Django models, views, URLs, and templates.
+- Server-rendered pages using Django Templates.
+- No separate React frontend for the MVP.
+- No Django `forms.py` for the specified account and upload workflows.
+- No `PermissionsMixin` in the custom User model.
+- Event-specific photographer permissions through `EventPhotographer`.
+
+---
+
+## Django Application Structure
+
+EventSnap is divided into four Django apps.
+
+| App | Responsibility |
+|---|---|
+| `accounts` | Custom User, authentication, consent, and account preferences |
+| `events` | Event management, event entry, and photographer assignments |
+| `photos` | Image uploads, validation, moderation, public gallery, and downloads |
+| `slideshow` | Queue management, returning-user replay, independent playback, and display feed |
+
+### Shared Templates
+
+A project-level `templates/` directory contains:
+
+- `base.html`
+- Organizer dashboard
+- Visitor dashboard
+- Reusable template includes
+
+Each Django app maintains its own namespaced templates.
+
+The slideshow uses a minimal display layout without dashboard navigation.
+
+---
+
+## Project Setup & Installation
+
+### 1. Clone the Repository
+
+```bash
 git clone <your-repository-url>
 cd eventsnap
+```
 
+### 2. Create a Virtual Environment
 
-2. Create and Activate a Virtual Environment
+**Windows (PowerShell):**
 
-Windows (PowerShell):
-
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+```
 
+**macOS / Linux:**
 
-macOS / Linux:
-
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
+```
 
+### 3. Install Dependencies
 
-3. Install Dependencies
-
+```bash
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
 
+Ensure the project's required Django and Pillow dependencies are included in `requirements.txt`.
 
-(Ensure Django and Pillow are included in requirements.txt.)
+### 4. Configure Environment & Database
 
-4. Configure Environment & Apply Migrations
+Configure the required environment variables and database settings.
 
-python -m manage makemigrations
-python -m manage migrate
+For local development, SQLite can be used.
 
+For production, configure PostgreSQL and production media storage.
 
-5. Create an Organizer / Superuser Account (Optional)
+### 5. Apply Migrations
 
-python -m manage createsuperuser
+```bash
+python manage.py makemigrations
+python manage.py migrate
+```
 
+### 6. Create an Organizer / Superuser Account
 
-6. Start the Development Server
+```bash
+python manage.py createsuperuser
+```
 
-python -m manage runserver
+The custom user manager must implement `create_superuser()`.
 
+Django admin and superuser permission integration must be configured and tested because the custom User model does not use `PermissionsMixin`.
 
-7. Open the App in Your Browser
+### 7. Start the Development Server
 
-Event / Upload View: http://127.0.0.1:8000/ (or /e/<slug>/)
+```bash
+python manage.py runserver
+```
 
-Live Slideshow Display View: http://127.0.0.1:8000/e/<slug>/slideshow/ (or your configured event slideshow route)
+### 8. Open EventSnap
 
-Admin / Moderation View: http://127.0.0.1:8000/admin/
+Open:
 
-Note: On Windows environments where .exe launchers in virtual environments are restricted by application control, run python -m pip and python -m manage directly using your configured Python runtime.
+```text
+http://127.0.0.1:8000/
+```
 
-Deployed Link
+Example event routes:
 
-Status: Not yet deployed (currently in local/build stage). Once hosted, add the live URL here:
+| Feature | URL |
+|---|---|
+| Dashboard | `/dashboard/` |
+| Organizer Events | `/organizer/events/` |
+| Event Landing Page | `/e/<slug>/` |
+| Event Upload | `/e/<slug>/upload/` |
+| Event Gallery | `/e/<slug>/gallery/` |
+| Slideshow Display | `/e/<slug>/slideshow/` |
+| Slideshow JSON Feed | `/e/<slug>/slideshow/feed/` |
 
-Live Demo URL: Pending deployment
+These are the planned application routes; actual URL names should match the implemented Django URL configuration.
 
-Documentation: See ASSUMPTIONS.md, ARCHITECTURE.md, DEVELOPMENT.md, and AI_LOG.md for full project details.
+---
+
+## Development Guidelines
+
+- Keep the four Django apps focused on their own responsibilities.
+- Use event-specific permission checks for photographer access.
+- Enforce all permissions on the server.
+- Never trust event IDs supplied by untrusted POST data.
+- Keep uploads, moderation, galleries, and slideshow feeds event-scoped.
+- Use authenticated accounts for returning-user identification.
+- Never use facial recognition.
+- Keep returning-user replay restricted to the same event.
+- Only approved, non-expired photos can appear publicly.
+- Maintain independent playback state for every slideshow display.
+- Use database transactions for operations that must succeed together.
+- Update project documentation whenever a major requirement or architecture decision changes.
+
+---
+
+## Documentation
+
+The project includes the following documentation files:
+
+| File | Purpose |
+|---|---|
+| `README.md` | Project overview, features, technology stack, and setup |
+| `ASSUMPTIONS.md` | Confirmed requirements, assumptions, and pending decisions |
+| `ARCHITECTURE.md` | System architecture, app responsibilities, relationships, and workflows |
+| `DEVELOPMENT.md` | Phase-by-phase implementation guide |
+| `AI_LOG.md` | AI-assisted development history, prompts, mistakes, and corrections |
+
+---
+
+## Deployment Status
+
+**Current Status:** Development / Build Stage
+
+**Live Demo URL:** Pending deployment
+
+Once deployed, update this section with the production URL and deployment details.
+
+---
+
+## Project Goal
+
+EventSnap aims to make event photo sharing simple and interactive.
+
+Instead of collecting photos manually and transferring them to a display device, organizers can create an event, share its QR code, allow participants to upload photos, moderate visitor contributions, and display approved photos across connected screens.
+
+The goal is to provide a practical, reusable multi-event photo-sharing and live slideshow solution.
+
+---
+
+**End of README**

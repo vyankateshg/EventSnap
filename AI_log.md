@@ -440,3 +440,70 @@ We don't need a separate `photographer` role on the global `User` model. Since p
   * *Where the AI went wrong:* Included `PermissionsMixin` and assumed multi-variant `ImageField` columns (`original_file`, `display_file`, `thumbnail_file`) on `Photo` by default rather than sticking strictly to `AbstractBaseUser` + `CustomUserManager` (`manager.py`) and a single `image` field managed through normal views, templates, and custom helper logic.
   * *How it was noticed:* You explicitly ruled out `PermissionsMixin`, custom validators in `models.py`, and Django `forms.py` in favor of normal model/view/template code, and asked why three image fields were proposed when one image field can be handled directly.
   * *How it was fixed:* Updated `ARCHITECTURE.md` (v1.4) to specify `AbstractBaseUser` without `PermissionsMixin`, `phone_number` as `USERNAME_FIELD`, `CustomUserManager` in `manager.py` with `objects = CustomUserManager()`, no custom `models.py` validators or `forms.py`, and a single `image` field on `Photo` with developer-controlled sizing/display.
+
+
+## Major AI Mistake: Referencing a Non-Existent Django View
+
+**Category:** Django URL Configuration / AI-Generated Code Error  
+**Severity:** High  
+**Status:** Resolved
+
+### 1. What AI Got Wrong
+
+During the implementation of the EventSnap `events` app, AI generated a URL configuration in `events/urls.py` that referenced a view named `organizer_event_detail`.
+
+However, the corresponding function did not exist in `events/views.py`.
+
+The URL configuration contained a reference to a view that had never been implemented, creating an inconsistency between the URL and view layers.
+
+### 2. How I Discovered the Error
+
+While running Django's migration command:
+
+```bash
+python manage.py makemigrations  
+
+
+
+### 3. How We Solved It
+We identified two possible ways to resolve the inconsistency:
+1. Implement the missing organizer_event_detail view.
+2. Update the URL configuration to reference the correct existing view function.
+We chose to make the URL and view definitions consistent by implementing the required organizer event-detail view.
+
+The view needed to:
+- Require the user to be authenticated.
+- Verify that the user has the MODERATOR_ORGANIZER role.
+
+
+## Major AI Mistake: Incorrect User Role Design and Photographer Assignment
+
+**Category:** Database Design / Role Management  
+**Severity:** High  
+**Status:** Resolved
+
+### What AI Got Wrong
+
+Initially, AI suggested introducing a separate global `PHOTOGRAPHER` role alongside `VISITOR` and `MODERATOR_ORGANIZER`.
+
+This created a design problem: a registered user assigned as a photographer for one event would become a photographer globally, even though the same person should still be able to participate as a regular visitor in another event.
+
+### How We Identified and Solved It
+
+After reviewing the real-world requirements, we realized that photographer permission should be **event-specific, not a global user role**.
+
+We redesigned the role system:
+
+- Global roles are now only `VISITOR` and `MODERATOR_ORGANIZER`.
+- Any registered user can be assigned as a photographer for a particular event.
+- Photographer assignments are managed through an `EventPhotographer` model.
+- The same user can be a photographer at Event A and a visitor at Event B.
+- Removing a photographer assignment does not delete the user's account or uploaded photos.
+
+We also redefined the photographer search to use `full_name` and `phone_number`, without introducing a username field.
+
+### What I Learned
+
+AI initially focused on implementing roles rather than understanding the actual relationship between users and events. This mistake taught me that permissions should be designed around the application's real business rules.
+
+**Key takeaway:** A photographer is not a separate type of user in EventSnap; it is an event-specific permission assigned to an existing user.

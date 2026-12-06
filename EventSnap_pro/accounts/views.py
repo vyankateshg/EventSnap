@@ -11,6 +11,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import User
 
@@ -39,6 +40,18 @@ def _is_moderator_or_organizer(user):
             or user.role == User.Role.MODERATOR_ORGANIZER
         )
     )
+
+def _safe_next_url(request):
+    """Return ?next= only when it points back to this site."""
+    target = request.POST.get("next") or request.GET.get("next") or ""
+
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return ""
 
 
 def register_page(request):
@@ -130,7 +143,7 @@ def register_page(request):
 
 def login_page(request):
     if request.user.is_authenticated:
-        return redirect("accounts:update_profile")
+        return redirect(_safe_next_url(request) or "accounts:update_profile")
 
     if request.method == "POST":
         phone_number = _clean_phone(request.POST.get("phone_number"))
@@ -159,7 +172,7 @@ def login_page(request):
             messages.success(request, f"Welcome back, {user.full_name}!")
 
             # Keep the account app independent of event/dashboard URL names.
-            return redirect("accounts:update_profile")
+            return redirect(_safe_next_url(request) or "accounts:update_profile")
 
         messages.error(request, "Invalid phone number or password.")
         return render(request, "accounts/login.html", {

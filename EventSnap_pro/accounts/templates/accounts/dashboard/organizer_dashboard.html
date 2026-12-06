@@ -1,0 +1,195 @@
+{% extends "accounts/dashboard/organizer_base.html" %}
+
+{% block title %}Organizer Dashboard | EventSnap{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Welcome back, {{ request.user.full_name }}</h1>
+        <p class="text-muted mb-0">Here is what is happening across your events.</p>
+    </div>
+
+    <a href="{% url 'events:create_event' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle me-1"></i> Create Event
+    </a>
+</div>
+
+<!-- ============ STATS ============ -->
+<div class="row g-3 mb-4">
+
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Events</div>
+            <div class="stat-value">{{ stats.total_events }}</div>
+            <div class="small text-muted">{{ stats.live_events }} live</div>
+        </div></div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Awaiting approval</div>
+            <div class="stat-value {% if stats.pending %}text-warning{% endif %}">{{ stats.pending }}</div>
+            <a href="{% url 'dashboard:organizer_moderation' %}" class="small">Review photos</a>
+        </div></div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Published photos</div>
+            <div class="stat-value text-success">{{ stats.approved }}</div>
+            <div class="small text-muted">visible on screen</div>
+        </div></div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Photographers</div>
+            <div class="stat-value">{{ stats.photographers }}</div>
+            <div class="small text-muted">assigned to events</div>
+        </div></div>
+    </div>
+
+</div>
+
+<!-- ============ NEEDS ATTENTION ============ -->
+{% if recent_pending %}
+<div class="card app-card mb-4">
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">
+                <i class="bi bi-hourglass-split text-warning me-1"></i>
+                Waiting for your approval
+            </h2>
+            <a href="{% url 'dashboard:organizer_moderation' %}" class="btn btn-sm btn-outline-primary">
+                Open moderation
+            </a>
+        </div>
+
+        <div class="row g-3">
+            {% for photo in recent_pending %}
+                <div class="col-6 col-md-4 col-xl-2">
+                    <a href="{% url 'photos:moderation_queue' photo.event.slug %}"
+                       class="card h-100 text-decoration-none text-body border-0 shadow-sm">
+                        {% if photo.image %}
+                            <img src="{{ photo.image.url }}" class="photo-thumb" alt="Pending photo">
+                        {% else %}
+                            <div class="photo-thumb-missing">Image file missing</div>
+                        {% endif %}
+                        <div class="card-body p-2">
+                            <div class="small fw-semibold text-truncate">{{ photo.uploader.full_name }}</div>
+                            <div class="small text-muted text-truncate">{{ photo.event.title }}</div>
+                        </div>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+
+    </div>
+</div>
+{% endif %}
+
+<!-- ============ EVENTS ============ -->
+<div class="card app-card mb-4">
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Your events</h2>
+            <a href="{% url 'events:event_list' %}" class="small">View all</a>
+        </div>
+
+        {% if events %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Event</th>
+                            <th>Status</th>
+                            <th class="text-center">Published</th>
+                            <th class="text-center">Pending</th>
+                            <th class="text-center">Photographers</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for event in events %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ event.title }}</div>
+                                <div class="small text-muted">/e/{{ event.slug }}/</div>
+                            </td>
+                            <td>
+                                {% if event.is_active %}
+                                    <span class="badge text-bg-success">Live</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">Ended</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{{ event.approved_count }}</td>
+                            <td class="text-center">
+                                {% if event.pending_count %}
+                                    <span class="badge text-bg-warning">{{ event.pending_count }}</span>
+                                {% else %}
+                                    0
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{{ event.photographer_count }}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{% url 'events:event_detail' event.slug %}" class="btn btn-sm btn-outline-primary">Manage</a>
+                                <a href="{% url 'photos:moderation_queue' event.slug %}" class="btn btn-sm btn-outline-secondary">Moderate</a>
+                                {% if event.is_active %}
+                                    <a href="{% url 'photos:upload_photos' event.slug %}" class="btn btn-sm btn-outline-secondary">Upload</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-4">
+                <p class="text-muted">You have not created any events yet.</p>
+                <a href="{% url 'events:create_event' %}" class="btn btn-primary">Create Your First Event</a>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+
+<!-- ============ WORKFLOW ============ -->
+<div class="card app-card">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">How an event runs</h2>
+
+        <div class="row g-3 text-center">
+            <div class="col-6 col-md">
+                <div class="fs-3 text-primary"><i class="bi bi-calendar-plus"></i></div>
+                <div class="fw-semibold">1. Create</div>
+                <a class="small" href="{% url 'events:create_event' %}">New event</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-primary"><i class="bi bi-qr-code"></i></div>
+                <div class="fw-semibold">2. Share</div>
+                <a class="small" href="{% url 'events:event_list' %}">QR code &amp; link</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-primary"><i class="bi bi-camera"></i></div>
+                <div class="fw-semibold">3. Add photographers</div>
+                <a class="small" href="{% url 'events:event_list' %}">Per event</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-primary"><i class="bi bi-shield-check"></i></div>
+                <div class="fw-semibold">4. Moderate</div>
+                <a class="small" href="{% url 'dashboard:organizer_moderation' %}">Approve photos</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-secondary"><i class="bi bi-tv"></i></div>
+                <div class="fw-semibold">5. Display</div>
+                <span class="small text-muted">Coming soon</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

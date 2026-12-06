@@ -160,14 +160,21 @@
                 <div class="col-md-4 col-lg-3">
                     <div class="card h-100 shadow-sm">
 
-                        {% if photo.image %}
-                            <img
-                                src="{{ photo.image.url }}"
-                                class="card-img-top"
-                                style="height: 200px; object-fit: cover;"
-                                alt="Hidden event photo"
-                            >
-                        {% endif %}
+                     {% if photo.image %}
+    <img
+        src="{{ photo.image.url }}"
+        class="card-img-top"
+        style="height: 200px; object-fit: cover;"
+        alt="Approved event photo"
+    >
+{% else %}
+    <div
+        class="d-flex align-items-center justify-content-center bg-light text-muted small"
+        style="height: 200px;"
+    >
+        Image file missing
+    </div>
+{% endif %}
 
                         <div class="card-body">
                             <strong>{{ photo.uploader.full_name }}</strong>

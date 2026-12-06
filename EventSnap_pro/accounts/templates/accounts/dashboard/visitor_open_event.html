@@ -1,0 +1,42 @@
+{% extends "accounts/dashboard/visitor_base.html" %}
+
+{% block title %}Open an Event | EventSnap{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+
+        <div class="card app-card">
+            <div class="card-body p-4">
+
+                <h1 class="h4 fw-bold mb-1">Open an event</h1>
+                <p class="text-muted">
+                    Scan the event's QR code with your phone camera, or enter
+                    the event code or link you were given.
+                </p>
+
+                <form method="get" action="{% url 'dashboard:open_event' %}">
+                    <label for="code" class="form-label">Event code or link</label>
+
+                    <div class="input-group mb-2">
+                        <input type="text" id="code" name="code" class="form-control"
+                               value="{{ code|default:'' }}"
+                               placeholder="tech-spark  or  https://…/e/tech-spark/"
+                               autocomplete="off" required>
+                        <button type="submit" class="btn btn-primary">Open</button>
+                    </div>
+
+                    <div class="form-text">
+                        The code is the last part of the event link,
+                        for example <code>tech-spark</code>.
+                    </div>
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

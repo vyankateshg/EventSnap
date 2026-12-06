@@ -1,0 +1,41 @@
+{% extends "accounts/dashboard/layout.html" %}
+{% load dashboard_tags %}
+{% comment %}
+    ORGANIZER shell. Extend it from any page an organizer works in.
+    Sidebar follows: create event -> share QR / photographers -> moderate -> display
+{% endcomment %}
+
+{% block role_class %}role-organizer{% endblock %}
+{% block role_label %}Organizer{% endblock %}
+{% block topbar_label %}Organizer workspace{% endblock %}
+
+{% block sidebar_nav %}
+
+    <div class="dash-section">Overview</div>
+    <ul class="dash-menu">
+        {% nav_link 'dashboard:organizer' 'Dashboard' 'bi-speedometer2' %}
+    </ul>
+
+    <div class="dash-section">Events</div>
+    <ul class="dash-menu">
+        {% nav_link 'events:event_list' 'My Events' 'bi-calendar-event' match='events:event_detail,events:update_event' %}
+        {% nav_link 'events:create_event' 'Create Event' 'bi-plus-circle' %}
+    </ul>
+
+    <div class="dash-section">Photos</div>
+    <ul class="dash-menu">
+        {% nav_link 'dashboard:organizer_moderation' 'Photo Moderation' 'bi-shield-check' match='photos:moderation_queue' badge=organizer_pending_count %}
+    </ul>
+
+    <div class="dash-section">Live screen</div>
+    <ul class="dash-menu">
+        {% nav_soon 'Live Slideshow' 'bi-tv' %}
+        {% nav_soon 'Public Gallery' 'bi-images' %}
+    </ul>
+
+    <div class="dash-section">Account</div>
+    <ul class="dash-menu">
+        {% nav_link 'accounts:update_profile' 'Profile &amp; Consent' 'bi-person-gear' %}
+    </ul>
+
+{% endblock %}

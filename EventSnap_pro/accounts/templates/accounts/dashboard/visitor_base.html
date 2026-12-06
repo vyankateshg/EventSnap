@@ -1,0 +1,35 @@
+{% extends "accounts/dashboard/layout.html" %}
+{% load dashboard_tags %}
+{% comment %}
+    VISITOR shell. Extend it from any page a visitor / photographer uses.
+    Sidebar follows: open event -> consent -> upload -> track approval status
+{% endcomment %}
+
+{% block role_class %}role-visitor{% endblock %}
+{% block role_label %}Visitor{% endblock %}
+{% block topbar_label %}My EventSnap{% endblock %}
+
+{% block sidebar_nav %}
+
+    <div class="dash-section">Overview</div>
+    <ul class="dash-menu">
+        {% nav_link 'dashboard:visitor' 'Dashboard' 'bi-speedometer2' match='events:photographer_entry' %}
+    </ul>
+
+    <div class="dash-section">Events</div>
+    <ul class="dash-menu">
+        {% nav_link 'dashboard:open_event' 'Open an Event' 'bi-qr-code-scan' %}
+    </ul>
+
+    <div class="dash-section">My photos</div>
+    <ul class="dash-menu">
+        {% nav_link 'dashboard:visitor_uploads' 'My Uploads' 'bi-cloud-arrow-up' %}
+        {% nav_soon 'Public Gallery' 'bi-images' %}
+    </ul>
+
+    <div class="dash-section">Account</div>
+    <ul class="dash-menu">
+        {% nav_link 'accounts:update_profile' 'Profile &amp; Consent' 'bi-person-gear' %}
+    </ul>
+
+{% endblock %}

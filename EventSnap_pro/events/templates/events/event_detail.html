@@ -431,12 +431,26 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
 
 </div>
-<a
-    href="{% url 'photos:moderation_queue' event.slug %}"
-    class="btn btn-outline-primary"
->
-    Manage Event Photos
-</a>
+
+<div class="d-flex flex-wrap gap-2 mt-4">
+
+    {% if event.is_active %}
+        <a
+            href="{% url 'photos:upload_photos' event.slug %}"
+            class="btn btn-primary"
+        >
+            Upload Photos
+        </a>
+    {% endif %}
+
+    <a
+        href="{% url 'photos:moderation_queue' event.slug %}"
+        class="btn btn-outline-primary"
+    >
+        Manage Event Photos
+    </a>
+
+</div>
 
 <script>
 function copyEventUrl() {

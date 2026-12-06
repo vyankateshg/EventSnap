@@ -38,3 +38,7 @@ class PhotoAdmin(admin.ModelAdmin):
         "file_size_bytes",
         "mime_type",
     )
+    def has_add_permission(self, request):
+        # Photos must be created through the upload view so every image
+        # is validated, sanitised and stored.
+        return False

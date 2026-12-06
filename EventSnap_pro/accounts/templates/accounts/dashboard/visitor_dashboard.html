@@ -1,0 +1,208 @@
+{% extends "accounts/dashboard/visitor_base.html" %}
+
+{% block title %}My Dashboard | EventSnap{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Hi, {{ request.user.full_name }}</h1>
+        <p class="text-muted mb-0">Your events and photos in one place.</p>
+    </div>
+
+    <a href="{% url 'dashboard:open_event' %}" class="btn btn-primary">
+        <i class="bi bi-qr-code-scan me-1"></i> Open an Event
+    </a>
+</div>
+
+<!-- Consent blocks uploads, so it is shown first. -->
+{% if not request.user.consent_public_display %}
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <strong>Public display consent is off.</strong>
+            You need to enable it before you can upload photos to any event.
+        </div>
+        <a href="{% url 'accounts:update_profile' %}" class="btn btn-warning btn-sm">Update consent</a>
+    </div>
+{% endif %}
+
+<!-- ============ STATS ============ -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Events joined</div>
+            <div class="stat-value">{{ my_events|length }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Photos uploaded</div>
+            <div class="stat-value">{{ stats.total }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Published</div>
+            <div class="stat-value text-success">{{ stats.approved }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card app-card stat-card h-100"><div class="card-body">
+            <div class="text-muted small">Awaiting approval</div>
+            <div class="stat-value {% if stats.pending %}text-warning{% endif %}">{{ stats.pending }}</div>
+        </div></div>
+    </div>
+</div>
+
+<!-- ============ PHOTOGRAPHER ACCESS (per event) ============ -->
+{% if assignments %}
+<div class="card app-card mb-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-1">
+            <i class="bi bi-camera me-1 text-success"></i> Photographer access
+        </h2>
+        <p class="text-muted small">
+            You are an assigned photographer for these events. Your photos
+            there are published immediately.
+        </p>
+
+        <div class="row g-3">
+            {% for assignment in assignments %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column">
+                        <div class="fw-semibold">{{ assignment.event.title }}</div>
+                        <div class="small text-muted mb-3">/e/{{ assignment.event.slug }}/</div>
+                        <a href="{% url 'events:photographer_entry' assignment.event.slug %}"
+                           class="btn btn-success btn-sm mt-auto">
+                            Open photographer page
+                        </a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ============ MY EVENTS ============ -->
+<div class="card app-card mb-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">My events</h2>
+
+        {% if my_events %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Event</th>
+                            <th class="text-center">My photos</th>
+                            <th class="text-center">Published</th>
+                            <th class="text-center">Pending</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for event in my_events %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ event.title }}</div>
+                                {% if event.is_active %}
+                                    <span class="badge text-bg-success">Live</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">Ended</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{{ event.my_total }}</td>
+                            <td class="text-center">{{ event.my_approved }}</td>
+                            <td class="text-center">{{ event.my_pending }}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{% url 'events:event_entry' event.slug %}" class="btn btn-sm btn-outline-secondary">Open</a>
+                                {% if event.is_active %}
+                                    <a href="{% url 'photos:upload_photos' event.slug %}" class="btn btn-sm btn-primary">Upload more</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-3">
+                <p class="text-muted mb-2">You have not uploaded to any event yet.</p>
+                <a href="{% url 'dashboard:open_event' %}" class="btn btn-outline-primary">Open an event</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ============ RECENT UPLOADS ============ -->
+{% if recent_uploads %}
+<div class="card app-card mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Recent uploads</h2>
+            <a href="{% url 'dashboard:visitor_uploads' %}" class="small">View all</a>
+        </div>
+
+        <div class="row g-3">
+            {% for photo in recent_uploads %}
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="card h-100 border-0 shadow-sm">
+                        {% if photo.image %}
+                            <img src="{{ photo.image.url }}" class="photo-thumb" alt="Your photo">
+                        {% else %}
+                            <div class="photo-thumb-missing">Image file missing</div>
+                        {% endif %}
+                        <div class="card-body p-2">
+                            {% if photo.status == "APPROVED" %}
+                                <span class="badge text-bg-success">Published</span>
+                            {% elif photo.status == "PENDING" %}
+                                <span class="badge text-bg-warning">Awaiting approval</span>
+                            {% else %}
+                                <span class="badge text-bg-secondary">Hidden</span>
+                            {% endif %}
+                            <div class="small text-muted text-truncate mt-1">{{ photo.event.title }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ============ HOW IT WORKS ============ -->
+<div class="card app-card">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">How sharing works</h2>
+        <div class="row g-3 text-center">
+            <div class="col-6 col-md">
+                <div class="fs-3 text-success"><i class="bi bi-qr-code-scan"></i></div>
+                <div class="fw-semibold">1. Open the event</div>
+                <a class="small" href="{% url 'dashboard:open_event' %}">Scan QR or enter code</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-success"><i class="bi bi-person-check"></i></div>
+                <div class="fw-semibold">2. Give consent</div>
+                <a class="small" href="{% url 'accounts:update_profile' %}">Profile &amp; consent</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-success"><i class="bi bi-cloud-arrow-up"></i></div>
+                <div class="fw-semibold">3. Upload photos</div>
+                <span class="small text-muted">From the event page</span>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-success"><i class="bi bi-shield-check"></i></div>
+                <div class="fw-semibold">4. Organizer approves</div>
+                <a class="small" href="{% url 'dashboard:visitor_uploads' %}">Track status</a>
+            </div>
+            <div class="col-6 col-md">
+                <div class="fs-3 text-secondary"><i class="bi bi-tv"></i></div>
+                <div class="fw-semibold">5. See it on screen</div>
+                <span class="small text-muted">Live display</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

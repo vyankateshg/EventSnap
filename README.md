@@ -159,7 +159,7 @@ The slideshow uses a minimal display layout without dashboard navigation.
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/vyankateshg/EventSnap.git
 cd eventsnap
 ```
 
